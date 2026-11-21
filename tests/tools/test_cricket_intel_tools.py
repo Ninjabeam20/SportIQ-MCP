@@ -325,6 +325,37 @@ async def test_player_form_index_returns_score_and_trend():
     assert "fallback_used" in r["meta"]
 
 
+async def test_player_form_index_scores_a_bowler():
+    from sportiq.cricket import intel_tools
+
+    bowler_payload = {
+        "data": {
+            "stats": [
+                {"fn": "bowling", "matchtype": "t20i", "stat": "Average", "value": "17.7"},
+                {"fn": "bowling", "matchtype": "t20i", "stat": "Econ", "value": "6.3"},
+            ]
+        }
+    }
+    with patch("sportiq.cricket.intel_tools.player_stats_chain") as mock_chain:
+        mock_chain.fetch = AsyncMock(return_value=_fr(bowler_payload, source="cricapi"))
+        r = await intel_tools.cricket_player_form_index(player_id="p9")
+
+    assert r["data"]["career_economy"] == 6.3
+    assert r["data"]["career_bowling_avg"] == 17.7
+    assert r["data"]["form_score"] > 50.0
+
+
+async def test_player_form_index_neutral_50_when_no_numbers():
+    from sportiq.cricket import intel_tools
+
+    with patch("sportiq.cricket.intel_tools.player_stats_chain") as mock_chain:
+        mock_chain.fetch = AsyncMock(return_value=_fr({"data": {"stats": []}}, source="cricapi"))
+        r = await intel_tools.cricket_player_form_index(player_id="p9")
+
+    assert r["data"]["form_score"] == 50.0
+    assert r["data"]["samples"] == 0
+
+
 async def test_player_form_index_empty_id_returns_invalid_input():
     from sportiq.cricket import intel_tools
 
