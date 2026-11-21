@@ -85,6 +85,12 @@ def _resolve_teams(team_a: str, team_b: str) -> tuple[str, str] | Envelope:
                 suggestion=f"Known teams: {', '.join(sorted(codes))}",
             )
         resolved.append(code)
+    if resolved[0] == resolved[1]:
+        return error_envelope(
+            code="INVALID_INPUT",
+            message="team_a and team_b must be different teams.",
+            suggestion="e.g. team_a='MI', team_b='CSK'.",
+        )
     return resolved[0], resolved[1]
 
 
@@ -592,7 +598,12 @@ async def cricket_head_to_head(team_a: str, team_b: str) -> Envelope:
         return error_envelope(
             code="INVALID_INPUT", message="team identifiers must not exceed 200 characters."
         )
-    if team_a.casefold() == team_b.casefold():
+    codes = seed_team_codes()
+    # IPL codes and names resolve ("MI" == "Mumbai Indians"); other teams keep the
+    # plain-text comparison.
+    if (resolve_team_code(team_a, codes) or team_a).casefold() == (
+        resolve_team_code(team_b, codes) or team_b
+    ).casefold():
         return error_envelope(code="INVALID_INPUT", message="team_a and team_b must be different.")
 
     # --- fetch squads (independent — gather) ---

@@ -166,6 +166,28 @@ async def test_dream11_unknown_team_returns_not_found_with_valid_codes():
     assert "MI" in r["error"]["suggestion"]
 
 
+async def test_captain_same_team_twice_returns_invalid_input():
+    from sportiq.cricket import intel_tools
+
+    with patch("sportiq.cricket.intel_tools.squad_chain") as mock_squad:
+        mock_squad.fetch = AsyncMock()
+        r = await intel_tools.cricket_captain_recommendation(
+            team_a="CSK", team_b="CSK", venue="wankhede"
+        )
+        mock_squad.fetch.assert_not_awaited()
+    assert r["error"]["code"] == "INVALID_INPUT"
+
+
+async def test_dream11_code_and_name_of_same_team_returns_invalid_input():
+    from sportiq.cricket import intel_tools
+
+    r = await intel_tools.cricket_build_dream11_team(
+        team_a="MI", team_b="Mumbai Indians", venue="wankhede"
+    )
+    assert r["error"]["code"] == "INVALID_INPUT"
+    assert "different" in r["error"]["message"]
+
+
 async def test_dream11_accepts_full_team_names():
     from sportiq.cricket import intel_tools
 
