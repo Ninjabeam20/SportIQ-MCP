@@ -297,3 +297,11 @@ def test_pit_strategy_every_return_has_reason_keys():
         assert "stop_reason" in r and "further_stop_likely" in r
     assert finished["stop_reason"] is None
     assert rain["stop_reason"] == "rain"
+
+
+def test_recent_rain_share_reads_only_the_latest_window():
+    from sportiq.f1.models.pit_strategy import recent_rain_share
+
+    assert recent_rain_share([]) == 0.0
+    assert recent_rain_share([{"rainfall": 1}] + [{"rainfall": 0}] * 10) == 0.0
+    assert recent_rain_share([{"rainfall": 0}] * 5 + [{"rainfall": 1}] * 5) == 0.5

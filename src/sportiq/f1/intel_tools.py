@@ -27,7 +27,7 @@ from sportiq.f1.chains import (
 from sportiq.f1.circuits import profile_for_circuit_key
 from sportiq.f1.data.tyres import normalize_compound
 from sportiq.f1.models.championship_sim import simulate_championship
-from sportiq.f1.models.pit_strategy import _DEFAULT_PIT_LOSS_S
+from sportiq.f1.models.pit_strategy import _DEFAULT_PIT_LOSS_S, raining_now, recent_rain_share
 from sportiq.f1.models.pit_strategy import predict as _predict_strategy
 from sportiq.f1.models.quali_analysis import best_lap_per_driver, gap_to_pole, grid_projection
 from sportiq.f1.models.race_pace import compare_race_pace
@@ -380,7 +380,11 @@ async def f1_weather_strategy_impact(session_key: int) -> Envelope:
         session_key: OpenF1 session identifier.
 
     Returns:
-        data: {has_rain, avg_track_temp_c, compound_recommendation, recommendation}.
+        data.has_rain: raining in the latest samples (at least half of the last
+            10 weather samples are wet; the same rule as f1_predict_pit_strategy).
+        data.rain_share_recent: share of the last 10 samples with rain (0-1).
+        data.rain_seen_in_session: any wet sample anywhere in the session.
+        data.avg_track_temp_c, data.compound_recommendation, data.recommendation.
         meta.estimated: true.
     """
     if session_key <= 0:
@@ -396,7 +400,9 @@ async def f1_weather_strategy_impact(session_key: int) -> Envelope:
         )
 
     weather = weather_result.value.get("weather", [])
-    has_rain = any(_rainfall_mm(w) > 0 for w in weather)
+    rain_share = recent_rain_share(weather)
+    has_rain = raining_now(weather)
+    rain_seen = any(_rainfall_mm(w) > 0 for w in weather)
     temps = [
         float(w["track_temperature"]) for w in weather if w.get("track_temperature") is not None
     ]
@@ -418,10 +424,16 @@ async def f1_weather_strategy_impact(session_key: int) -> Envelope:
     else:
         compound_rec = "MEDIUM"
         recommendation = "Nominal conditions — MEDIUM is the baseline choice."
+    if rain_seen and not has_rain:
+        recommendation = (
+            "Rain earlier in the session; the latest samples are dry. " + recommendation
+        )
 
     return {
         "data": {
             "has_rain": has_rain,
+            "rain_share_recent": round(rain_share, 2),
+            "rain_seen_in_session": rain_seen,
             "avg_track_temp_c": avg_temp,
             "compound_recommendation": compound_rec,
             "recommendation": recommendation,

@@ -404,6 +404,24 @@ async def test_f1_weather_strategy_impact_rain_recommends_inter():
     assert result["data"]["compound_recommendation"] == "INTER"
 
 
+async def test_f1_weather_strategy_impact_single_wet_sample_is_not_rain():
+    from sportiq.f1 import intel_tools
+
+    samples = [{"rainfall": 0, "track_temperature": 38.0} for _ in range(30)]
+    samples[2]["rainfall"] = 0.4  # a formation-lap shower, long dry since
+    with patch("sportiq.f1.intel_tools.f1_weather_chain") as mock:
+        mock.fetch = AsyncMock(return_value=_fr({"weather": samples}))
+        result = await intel_tools.f1_weather_strategy_impact(session_key=9877)
+    data = result["data"]
+    assert data["has_rain"] is False
+    assert data["rain_seen_in_session"] is True
+    assert data["rain_share_recent"] == 0.0
+    assert data["compound_recommendation"] != "INTER"
+    assert data["recommendation"].startswith(
+        "Rain earlier in the session; the latest samples are dry."
+    )
+
+
 async def test_weather_strategy_none_rainfall_does_not_raise():
     from sportiq.f1 import intel_tools
 

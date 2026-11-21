@@ -30,6 +30,19 @@ _RAIN_WINDOW = 10
 _RAIN_SHARE = 0.5
 
 
+def recent_rain_share(weather: list[dict]) -> float:
+    """Share of the last ``_RAIN_WINDOW`` weather samples with rainfall above 0."""
+    recent = weather[-_RAIN_WINDOW:]
+    if not recent:
+        return 0.0
+    return sum(_rainfall_mm(w) > 0 for w in recent) / len(recent)
+
+
+def raining_now(weather: list[dict]) -> bool:
+    """True when the recent rain share reaches ``_RAIN_SHARE`` (one rule for every tool)."""
+    return recent_rain_share(weather) >= _RAIN_SHARE
+
+
 def _stint_total(base: float, slope: float, first_age: int, laps: int) -> float:
     """Sum of (base + slope * a) for tyre ages a = first_age .. first_age+laps-1."""
     if laps <= 0:
@@ -124,10 +137,7 @@ def predict(
         if model["sample_count"] >= 2:
             deg_models[c] = model
 
-    recent = weather[-_RAIN_WINDOW:]
-    has_rain = bool(recent) and (
-        sum(_rainfall_mm(w) > 0 for w in recent) / len(recent) >= _RAIN_SHARE
-    )
+    has_rain = raining_now(weather)
 
     try:
         compound_enum = TyreCompound(current_compound)
