@@ -145,7 +145,7 @@ squad_chain: FallbackChain[dict] = FallbackChain(
     name="cricket:squad",
     adapters=[_cricapi_squad, _static_squad],
     cache_key_fn=lambda team=None, series_id=None, **_: (
-        "sportiq:cricket:squad:"
+        f"sportiq:cricket:squad:{__version__}:"
         + hashlib.blake2s((team or "all").lower().encode(), digest_size=8).hexdigest()
         + ":"
         + hashlib.blake2s((series_id or "none").lower().encode(), digest_size=8).hexdigest()

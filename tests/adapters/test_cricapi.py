@@ -169,6 +169,19 @@ async def test_squad_adapter_parses_live_list_shape():
 
 
 @respx.mock
+async def test_squad_adapter_maps_live_wk_batsman_role():
+    """Live CricAPI sends "WK-Batsman"; it must reach the solver as WK-BAT, not BAT."""
+    fixture = _load("squad_live.json")
+    respx.get("https://api.cricapi.com/v1/series_squad").mock(
+        return_value=Response(200, json=fixture)
+    )
+    result = await CricAPISquadAdapter().fetch(series_id="series001")
+    roles = {p["name"]: p["role"] for p in result["players"]}
+    assert roles["Ishan Kishan"] == "WK-BAT"
+    assert roles["Hardik Pandya"] == "ALL"
+
+
+@respx.mock
 async def test_squad_adapter_live_shape_empty_list():
     """An empty-but-successful series_squad (squads not yet announced) returns
     ``data: []`` — must yield an empty squad, not raise."""
