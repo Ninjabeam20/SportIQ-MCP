@@ -20,6 +20,7 @@ when_to_use: When building or modifying f1_predict_pit_strategy, tyre degradatio
 
 ## Pit lane loss (static seeds, Phase 3)
 Default: 22s. Circuit-specific tuning is a Phase 3.1 follow-up.
+Pit strategy (`predict`): the one-stop search is limited by `safe_window_laps` — least laps past either stint's window first, then least time; staying out past the current set's window forces a stop (`stop_reason: "tyre_life"`), and `further_stop_likely` flags a stop that still overruns.
 
 ## Degradation model
 Linear polyfit: `lap_time = intercept + slope × tyre_age`

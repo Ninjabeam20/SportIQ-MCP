@@ -439,6 +439,10 @@ async def f1_predict_pit_strategy(
         data.confidence: 0.0-1.0 model confidence.
         data.net_saving_s: stay-out time minus the best one-stop time (seconds).
         data.current_tyre_age: laps on the current tyre set at current_lap.
+        data.stop_reason: "rain", "tyre_life", "compound_rule", "time_gain",
+            or null when no stop is recommended.
+        data.further_stop_likely: true when one stop cannot keep both stints
+            inside their tyre windows (a second stop is likely).
         meta.total_laps: race length used.
         meta.total_laps_source: "explicit" or "regulation_estimate".
         meta.estimated: true.
