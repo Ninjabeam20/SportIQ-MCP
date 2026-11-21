@@ -686,3 +686,27 @@ async def test_f1_simulate_championship_invalid_year():
 
     result = await intel_tools.f1_simulate_championship(year=1999)
     assert result["error"]["code"] == "INVALID_INPUT"
+
+
+async def test_f1_simulate_championship_defaults_to_current_utc_year(monkeypatch):
+    """No year given → the current UTC calendar year at call time, not a frozen 2026."""
+    from datetime import UTC, datetime
+
+    from sportiq.f1 import intel_tools
+
+    class _Frozen2027(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 3, 1, tzinfo=tz or UTC)
+
+    monkeypatch.setattr(intel_tools, "datetime", _Frozen2027, raising=False)
+    with (
+        patch("sportiq.f1.intel_tools.f1_standings_chain") as mock_st,
+        patch("sportiq.f1.intel_tools.f1_schedule_chain") as mock_sc,
+    ):
+        mock_st.fetch = AsyncMock(return_value=_fr(_standings_payload(), source="jolpica"))
+        mock_sc.fetch = AsyncMock(return_value=_fr(_schedule_payload(), source="jolpica"))
+        result = await intel_tools.f1_simulate_championship(iterations=1000, seed=5)
+    mock_st.fetch.assert_awaited_once_with(year=2027)
+    mock_sc.fetch.assert_awaited_once_with(year=2027)
+    assert result["meta"]["year"] == 2027

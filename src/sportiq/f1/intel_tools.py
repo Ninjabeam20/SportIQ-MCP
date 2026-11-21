@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -580,7 +581,7 @@ def _remaining_rounds(races: list[dict], completed_round: int) -> list[dict]:
 
 
 async def f1_simulate_championship(
-    year: int = 2026, iterations: int = 10000, seed: int | None = None
+    year: int | None = None, iterations: int = 10000, seed: int | None = None
 ) -> Envelope:
     """Estimate each driver's F1 drivers' title probability for the rest of a season.
 
@@ -591,7 +592,7 @@ async def f1_simulate_championship(
     This is not a cricket or football tool.
 
     Args:
-        year: Championship season (2018-2030, default 2026).
+        year: Championship season (2018-2030, default: the current UTC calendar year).
         iterations: Monte Carlo iterations, clamped to 1000-20000 (default 10000).
         seed: Optional RNG seed for reproducible probabilities.
 
@@ -603,6 +604,8 @@ async def f1_simulate_championship(
         meta.estimated: true. meta.model: "plackett-luce-points-rate".
         meta.is_stale: true if standings or schedule came from stale cache.
     """
+    if year is None:
+        year = datetime.now(UTC).year
     if year < 2018 or year > 2030:
         return error_envelope(code="INVALID_INPUT", message="year must be between 2018 and 2030.")
     if seed is not None and not (0 <= seed <= 2**64 - 1):
