@@ -415,6 +415,33 @@ async def f1_weather_strategy_impact(session_key: int) -> Envelope:
     }
 
 
+def _weather_up_to_lap(
+    weather: list[dict], laps: list[dict], current_lap: int
+) -> tuple[list[dict], str]:
+    """Weather samples known when ``current_lap`` ends, plus a label for meta.
+
+    The cutoff is the ``date_start`` of the first lap after ``current_lap``;
+    samples whose ``date`` is at or before it are kept (``"decision_lap"``).
+    With no later lap, or a missing or unparseable timestamp, the list is
+    returned unchanged (``"session_end"``). Never raises.
+    """
+    later = [
+        lap
+        for lap in laps
+        if isinstance(lap.get("lap_number"), int) and lap["lap_number"] > current_lap
+    ]
+    if not later:
+        return weather, "session_end"
+    nxt = min(later, key=lambda lap: lap["lap_number"])
+    try:
+        cutoff = datetime.fromisoformat(str(nxt["date_start"]))
+        dated = [(datetime.fromisoformat(str(w["date"])), w) for w in weather]
+        kept = [w for when, w in dated if when <= cutoff]
+    except (KeyError, TypeError, ValueError):
+        return weather, "session_end"
+    return kept, "decision_lap"
+
+
 async def f1_predict_pit_strategy(
     session_key: int,
     driver_number: int,
@@ -445,6 +472,11 @@ async def f1_predict_pit_strategy(
             inside their tyre windows (a second stop is likely).
         meta.total_laps: race length used.
         meta.total_laps_source: "explicit" or "regulation_estimate".
+        meta.weather_window: "decision_lap" (only weather known by current_lap
+            was used) or "session_end" (timestamps missing; the session's last
+            samples were used).
+        meta.fit_scope: "full_session" (the tyre fit uses every lap of the
+            session, including laps after current_lap).
         meta.estimated: true.
 
     Example:
@@ -536,6 +568,9 @@ async def f1_predict_pit_strategy(
     # Annotate laps with compound/tyre_life from /stints so the degradation fit
     # uses telemetry instead of silently falling back to TyreSpec constants.
     annotated = annotate_laps_with_stints(laps, stints)
+    # Only the weather known at the decision lap (a recorded race's last samples
+    # are the chequered flag's). The laps stay whole: fit_scope says so (D47).
+    weather, weather_window = _weather_up_to_lap(weather, laps, current_lap)
     strategy = _predict_strategy(
         laps=annotated,
         stints=stints,
@@ -556,6 +591,8 @@ async def f1_predict_pit_strategy(
             "estimated": True,
             "stint_enrichment": stints_result is not None,
             "weather_enrichment": weather_result is not None,
+            "weather_window": weather_window,
+            "fit_scope": "full_session",
             "pit_loss_s": pit_loss_s,
             "circuit_profile": circuit is not None,
             "circuit": circuit["circuit"] if circuit else None,

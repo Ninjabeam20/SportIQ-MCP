@@ -498,6 +498,69 @@ def test_regulation_total_laps_uses_monaco_distance():
     assert intel_tools._regulation_total_laps(monaco) == 78
 
 
+def _timed_pit_inputs(weather: list[dict]) -> tuple[dict, dict, dict]:
+    # 30 laps, one every 90 s from 14:00:00 UTC (OpenF1 laps carry date_start).
+    from datetime import UTC, datetime, timedelta
+
+    t0 = datetime(2026, 11, 1, 14, 0, tzinfo=UTC)
+    laps = {
+        "laps": [
+            {
+                "lap_number": n,
+                "lap_duration": 90.0,
+                "compound": "MEDIUM",
+                "tyre_life": n - 1,
+                "date_start": (t0 + timedelta(seconds=90 * (n - 1))).isoformat(),
+            }
+            for n in range(1, 31)
+        ]
+    }
+    stints = {
+        "stints": [{"compound": "MEDIUM", "lap_start": 1, "lap_end": 30, "tyre_age_at_start": 0}]
+    }
+    return laps, stints, {"weather": weather}
+
+
+async def _run_pit(laps_p: dict, stints_p: dict, weather_p: dict, current_lap: int) -> dict:
+    from sportiq.f1 import intel_tools
+
+    with (
+        patch("sportiq.f1.intel_tools.f1_laps_chain") as mock_laps,
+        patch("sportiq.f1.intel_tools.f1_stints_chain") as mock_stints,
+        patch("sportiq.f1.intel_tools.f1_weather_chain") as mock_weather,
+        patch("sportiq.f1.intel_tools._resolve_circuit_profile", AsyncMock(return_value=None)),
+    ):
+        mock_laps.fetch = AsyncMock(return_value=_fr(laps_p))
+        mock_stints.fetch = AsyncMock(return_value=_fr(stints_p))
+        mock_weather.fetch = AsyncMock(return_value=_fr(weather_p))
+        return await intel_tools.f1_predict_pit_strategy(
+            session_key=9877, driver_number=1, current_lap=current_lap, total_laps=30
+        )
+
+
+async def test_f1_predict_pit_strategy_ignores_rain_after_decision_lap():
+    from datetime import UTC, datetime, timedelta
+
+    t0 = datetime(2026, 11, 1, 14, 0, tzinfo=UTC)
+    # One sample a minute: dry for the first 35 minutes (past lap 20), then wet.
+    weather = [
+        {"date": (t0 + timedelta(minutes=m)).isoformat(), "rainfall": 0 if m < 35 else 1}
+        for m in range(46)
+    ]
+    laps_p, stints_p, weather_p = _timed_pit_inputs(weather)
+    result = await _run_pit(laps_p, stints_p, weather_p, current_lap=5)
+    assert "INTER" not in result["data"]["compound_sequence"]
+    assert result["meta"]["weather_window"] == "decision_lap"
+    assert result["meta"]["fit_scope"] == "full_session"
+
+
+async def test_f1_predict_pit_strategy_weather_without_dates_uses_session_end():
+    laps_p, stints_p, weather_p = _timed_pit_inputs([{"rainfall": 0}] * 5)
+    result = await _run_pit(laps_p, stints_p, weather_p, current_lap=5)
+    assert result["meta"]["weather_window"] == "session_end"
+    assert result["meta"]["fit_scope"] == "full_session"
+
+
 async def test_f1_predict_pit_strategy_all_sources_failed():
     from sportiq.f1 import intel_tools
 
