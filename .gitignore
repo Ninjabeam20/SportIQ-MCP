@@ -168,6 +168,9 @@ MEMORY.md
 EXECUTION_LOG.md
 scripts/check_plan_state.py
 
+# local promo renders (large binaries)
+/sportiq-*.mp4
+
 # Local git worktrees (scratch checkouts; never part of the repo).
 .worktrees/
 
