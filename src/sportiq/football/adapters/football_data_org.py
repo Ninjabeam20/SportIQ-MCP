@@ -3,15 +3,15 @@
 Free tier: 10 req/min, 100/day. A token (FOOTBALLDATA_KEY) is required for the
 World Cup competition — token-less ``/competitions/WC/matches`` returns HTTP 403
 (the free tier includes the WC, but only once you register a free token). The
-constructor still never raises on a missing key: without one the adapter simply
-403s and the chain walks past it to the keyless openfootball / static-seed
-fallbacks. Outputs are normalised to the common per-chain shapes (see base.py).
+constructor still never raises on a missing key; without one ``fetch()`` raises
+``MissingCredentialsError`` and sends no request, and the chain walks past it to
+the keyless openfootball / static-seed fallbacks. Outputs are normalised to the common per-chain shapes (see base.py).
 """
 
 from __future__ import annotations
 
 from sportiq.config import settings
-from sportiq.core.errors import NotFoundError
+from sportiq.core.errors import MissingCredentialsError, NotFoundError
 from sportiq.core.http import get_json
 from sportiq.core.ratelimit import Budget
 from sportiq.football.adapters.base import _FD_COMPETITION, _FOOTBALLDATA_BASE
@@ -20,9 +20,11 @@ _FOOTBALLDATA_BUDGET = Budget(source="football_data_org", per_minute=10, per_day
 
 
 def _headers() -> dict:
-    # Send the token when present. The WC competition 403s without it, so a
-    # missing key means this adapter fails and the chain falls through.
-    return {"X-Auth-Token": settings.footballdata_key} if settings.footballdata_key else {}
+    # The WC competition 403s without a token, so a missing key raises before any
+    # request; the chain treats that as a normal failure and walks on.
+    if not settings.footballdata_key:
+        raise MissingCredentialsError("FOOTBALLDATA_KEY is not set")
+    return {"X-Auth-Token": settings.footballdata_key}
 
 
 class FootballDataOrgFixturesAdapter:

@@ -17,6 +17,14 @@ def _load(name: str) -> dict:
     return json.loads((_FIXTURES / name).read_text())
 
 
+@pytest.fixture(autouse=True)
+def _with_key(monkeypatch):
+    # no_live_credentials blanks every key first; these adapters need one to call out.
+    from sportiq.config import settings
+
+    monkeypatch.setattr(settings, "footballdata_key", "test-key")
+
+
 @respx.mock
 async def test_fixtures_adapter_normalises_shape():
     from sportiq.football.adapters.football_data_org import FootballDataOrgFixturesAdapter
@@ -73,16 +81,38 @@ async def test_fixtures_shape_matches_api_football():
     assert set(result["fixtures"][0]) >= {"home", "away", "status", "home_goals", "away_goals"}
 
 
-async def test_no_token_does_not_raise():
-    # football-data.org token is optional — adapter must not require it.
+@pytest.mark.parametrize(
+    "adapter_name",
+    [
+        "FootballDataOrgFixturesAdapter",
+        "FootballDataOrgStandingsAdapter",
+        "FootballDataOrgScorersAdapter",
+    ],
+)
+async def test_fetch_raises_missing_credentials_without_key(monkeypatch, adapter_name):
+    # Without FOOTBALLDATA_KEY the WC endpoints 403: send no request at all.
+    from sportiq.config import settings
+    from sportiq.core.errors import MissingCredentialsError
+    from sportiq.football.adapters import football_data_org
+
+    monkeypatch.setattr(settings, "footballdata_key", "")
+    with respx.mock(assert_all_called=False) as router:
+        route = router.get(url__startswith=_BASE).mock(return_value=Response(200, json={}))
+        with pytest.raises(MissingCredentialsError):
+            await getattr(football_data_org, adapter_name)().fetch()
+    assert not route.called
+
+
+async def test_fetch_sends_the_token_when_set():
     from sportiq.football.adapters.football_data_org import FootballDataOrgScorersAdapter
 
     with respx.mock:
-        respx.get(f"{_BASE}/competitions/WC/scorers").mock(
+        route = respx.get(f"{_BASE}/competitions/WC/scorers").mock(
             return_value=Response(200, json=_load("scorers.json"))
         )
         result = await FootballDataOrgScorersAdapter().fetch()
     assert "scorers" in result
+    assert route.calls.last.request.headers["X-Auth-Token"] == "test-key"
 
 
 @respx.mock
@@ -169,4 +199,3 @@ async def test_fd_org_healthcheck_reflects_key(monkeypatch):
         FootballDataOrgScorersAdapter,
     ):
         assert await cls().healthcheck() is True
-
