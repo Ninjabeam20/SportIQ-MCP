@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import statistics
 from datetime import UTC, datetime
 
 import numpy as np
@@ -44,6 +45,8 @@ _F1_LAP_SEMAPHORE = asyncio.Semaphore(5)
 
 # Undercut gap used when race time to current_lap can't be measured (disclosed in meta).
 _DEFAULT_UNDERCUT_GAP_S = 2.0
+# Per-lap gain assumed for fresh tyres in the undercut maths (not measured).
+_FRESH_TYRE_DELTA_S = 1.5
 
 
 def _rainfall_mm(entry: dict) -> float:
@@ -189,6 +192,10 @@ async def f1_undercut_window(
         meta.gap_to_target_s: attacker-minus-target race time at current_lap.
         meta.gap_source: "cumulative_lap_time", or "default" (assumed 2.0 s, also
             in meta.assumed_gap_s) when either driver lacks a full lap history.
+        meta.attacker_pace_s, meta.target_pace_s: median of each driver's last
+            five timed laps up to current_lap. NOT_FOUND when a driver has none.
+        meta.fresh_tyre_delta_s: per-lap gain assumed for fresh tyres (1.5 s);
+            meta.fresh_tyre_delta_source: "default" (not measured).
         meta.estimated: true.
     """
     if session_key <= 0:
@@ -228,9 +235,11 @@ async def f1_undercut_window(
             lap for lap in laps if lap.get("lap_number") is None or lap["lap_number"] <= current_lap
         ]
 
-    def _recent_pace(laps: list[dict]) -> float:
-        recent = [lap["lap_duration"] for lap in laps[-5:] if lap.get("lap_duration")]
-        return sum(recent) / len(recent) if recent else 83.0
+    def _recent_pace(laps: list[dict]) -> float | None:
+        # Median of the last five timed laps: one in-lap, out-lap or safety-car
+        # lap must not swing the pace. None when there is no timed lap at all.
+        timed = [lap["lap_duration"] for lap in laps if lap.get("lap_duration")]
+        return float(statistics.median(timed[-5:])) if timed else None
 
     def _elapsed_to_now(laps: list[dict]) -> float | None:
         # Cumulative race time to current_lap; None unless every lap 1..current_lap
@@ -245,6 +254,12 @@ async def f1_undercut_window(
     target_now = _laps_to_now(target_laps.value)
     attacker_pace = _recent_pace(attacker_now)
     target_pace = _recent_pace(target_now)
+    if attacker_pace is None or target_pace is None:
+        missing = attacker_number if attacker_pace is None else target_number
+        return error_envelope(
+            code="NOT_FOUND",
+            message=f"No timed laps for driver {missing} up to lap {current_lap}.",
+        )
 
     attacker_elapsed = _elapsed_to_now(attacker_now)
     target_elapsed = _elapsed_to_now(target_now)
@@ -264,7 +279,7 @@ async def f1_undercut_window(
         driver_pace_s=attacker_pace,
         target_pace_s=target_pace,
         pit_loss_s=pit_loss_s,
-        fresh_tyre_delta_s=1.5,
+        fresh_tyre_delta_s=_FRESH_TYRE_DELTA_S,
         gap_to_target_s=gap_s,
     )
     return {
@@ -278,6 +293,10 @@ async def f1_undercut_window(
             "gap_to_target_s": gap_s,
             "gap_source": gap_source,
             "assumed_gap_s": gap_s if gap_source == "default" else None,
+            "attacker_pace_s": round(attacker_pace, 3),
+            "target_pace_s": round(target_pace, 3),
+            "fresh_tyre_delta_s": _FRESH_TYRE_DELTA_S,
+            "fresh_tyre_delta_source": "default",
             "pit_loss_s": pit_loss_s,
             "circuit_profile": profile is not None,
             "circuit": profile["circuit"] if profile else None,

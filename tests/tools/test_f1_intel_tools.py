@@ -217,6 +217,25 @@ async def test_undercut_window_uses_laps_up_to_current_lap():
     assert full["meta"]["gap_source"] == "cumulative_lap_time"
 
 
+async def test_undercut_window_pace_ignores_one_slow_lap():
+    # One 120 s in-lap among the last five: the median stays 90 s (the mean was 96 s).
+    attacker = _numbered_laps([90.0] * 5 + [120.0])
+    target = _numbered_laps([90.0] * 6)
+    result = await _undercut(attacker, target, current_lap=6)
+    assert result["meta"]["attacker_pace_s"] == 90.0
+    assert result["meta"]["target_pace_s"] == 90.0
+    assert result["meta"]["fresh_tyre_delta_s"] == 1.5
+    assert result["meta"]["fresh_tyre_delta_source"] == "default"
+
+
+async def test_undercut_window_returns_not_found_without_timed_laps():
+    attacker = _numbered_laps([90.0] * 6)
+    target = {"laps": [{"lap_number": n} for n in range(1, 7)]}
+    result = await _undercut(attacker, target, current_lap=6)
+    assert result["error"]["code"] == "NOT_FOUND"
+    assert "16" in result["error"]["message"]
+
+
 async def test_undercut_window_reports_assumed_gap_when_unavailable():
     # No lap_number / lap-1 duration -> no cumulative race time -> disclosed default.
     result = await _undercut(_laps_payload(), _laps_payload(), current_lap=25)
