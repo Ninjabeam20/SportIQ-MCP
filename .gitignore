@@ -160,6 +160,14 @@ sportiq-analytics-dashboard*.png
 # Local-only remediation planning files.
 opus-*.md
 
+# repo-audit plan set (local-only planning files)
+bot.md
+order.md
+claude_plan*.md
+MEMORY.md
+EXECUTION_LOG.md
+scripts/check_plan_state.py
+
 # Local git worktrees (scratch checkouts; never part of the repo).
 .worktrees/
 
