@@ -732,7 +732,10 @@ async def f1_qualifying_analysis(session_key: int) -> Envelope:
         data.grid: [{position, driver_number, full_name, team_name, best_lap_gap_s}].
         data.pole_time_s: pole lap duration in seconds.
         data.drivers_analysed: count of drivers with valid laps.
+        meta.drivers_missing_laps: drivers whose lap fetch failed (0 when complete).
         meta.estimated: true — grid derived from session laps, not official timing.
+        ALL_SOURCES_FAILED when no driver's laps could be fetched; NOT_FOUND when
+        the session has no timed laps.
     """
     if session_key <= 0:
         return error_envelope(code="INVALID_INPUT", message="session_key must be positive.")
@@ -760,14 +763,29 @@ async def f1_qualifying_analysis(session_key: int) -> Envelope:
     raw_results = await asyncio.gather(*tasks, return_exceptions=True)
 
     all_laps: list[dict] = []
+    failures: list[AllSourcesFailedError | NotFoundError] = []
     for res in raw_results:
         if isinstance(res, (AllSourcesFailedError, NotFoundError)):
+            failures.append(res)
             continue
         if isinstance(res, BaseException):
             raise res
         all_laps.extend(res.value.get("laps", []))
 
     bests = best_lap_per_driver(all_laps)
+    if not bests:
+        # An empty grid reads as "nobody set a time"; say why there is none.
+        if (
+            failures
+            and len(failures) == len(raw_results)
+            and all(isinstance(f, AllSourcesFailedError) for f in failures)
+        ):
+            return error_envelope(
+                code="ALL_SOURCES_FAILED",
+                message=f"Could not fetch laps for any driver in session {session_key}.",
+                sources_tried=failures[0].attempts,
+            )
+        return error_envelope(code="NOT_FOUND", message=f"No timed laps in session {session_key}.")
     gaps = gap_to_pole(bests)
     grid = grid_projection(gaps, driver_info)
     pole_time = min(bests.values()) if bests else None
@@ -786,6 +804,7 @@ async def f1_qualifying_analysis(session_key: int) -> Envelope:
         "meta": {
             "source": drivers_result.source,
             "estimated": True,
+            "drivers_missing_laps": len(failures),
             **staleness_meta(*all_results),
         },
     }
