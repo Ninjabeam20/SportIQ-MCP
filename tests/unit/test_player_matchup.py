@@ -287,3 +287,13 @@ def test_player_matchup_edge_is_monotonic_in_bowling_average():
     ]
     assert [rank[e] for e in edges] == sorted(rank[e] for e in edges)
     assert edges[-1] == "player_a"
+
+
+def test_player_matchup_recognises_live_cricapi_batsman_role():
+    # Live CricAPI playingRole is "Batsman" (the recorded fixture says "Batter");
+    # it must still be a batter-vs-bowler matchup, not "other".
+    a = _batter("Virat Kohli", batting_avg=48.7)
+    a["role"] = "Batsman"
+    b = _bowler("Bowler", bowling_avg=24.0)
+    result = compute_matchup(a, b)
+    assert result["matchup_type"] == "batter_vs_bowler"

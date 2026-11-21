@@ -10,7 +10,17 @@ import contextlib
 _T20_PIVOT_AVG = 25.0
 
 
-_BATTER_ROLES = {"batter", "wk-batter", "bat", "wk-bat", "wicketkeeper batter"}
+# Live CricAPI sends "Batsman" / "WK-Batsman"; recorded fixtures use "Batter".
+_BATTER_ROLES = {
+    "batter",
+    "batsman",
+    "wk-batter",
+    "wk-batsman",
+    "bat",
+    "wk-bat",
+    "wicketkeeper batter",
+    "wicketkeeper batsman",
+}
 _BOWLER_ROLES = {"bowler", "bowl"}
 
 
