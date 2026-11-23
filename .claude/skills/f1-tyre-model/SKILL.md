@@ -28,6 +28,8 @@ Outlier filter: drop laps > mean + 2σ (SC laps, in/out laps).
 Min 2 valid samples required; returns slope=0 if insufficient data.
 
 ## Undercut formula
+Target is assumed to pit a few laps later, so pit-lane loss cancels (`meta.model = "target_pits_later"`):
 `net_gain_per_lap = fresh_tyre_delta_s − (attacker_pace − target_pace)`
-`laps_to_clear = ceil((gap_to_target + pit_loss) / net_gain_per_lap)`
-Viable if `laps_to_clear ≤ 10`. Marginal if `5 < laps_to_clear ≤ 10`.
+`laps_to_clear = 0` when `gap_to_target ≤ 0`, else `ceil(gap_to_target / net_gain_per_lap)`
+Viable if `laps_to_clear ≤ 3` (estimated threshold). Marginal if `laps_to_clear == 3`.
+`laps_to_clear_if_target_stays_out = 0` when `gap_to_target + pit_loss ≤ 0`, else `ceil((gap_to_target + pit_loss) / net_gain_per_lap)`.

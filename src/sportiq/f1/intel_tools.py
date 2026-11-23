@@ -188,7 +188,9 @@ async def f1_undercut_window(
         current_lap: Current lap number in the race.
 
     Returns:
-        data: {laps_to_clear, viable, marginal}.
+        data: {laps_to_clear, viable, marginal, laps_to_clear_if_target_stays_out}.
+        meta.model: "target_pits_later" (pit loss cancels when the target pits
+            later; viable <= 3 laps, marginal == 3 laps — estimated threshold).
         meta.gap_to_target_s: attacker-minus-target race time at current_lap.
         meta.gap_source: "cumulative_lap_time", or "default" (assumed 2.0 s, also
             in meta.assumed_gap_s) when either driver lacks a full lap history.
@@ -287,6 +289,7 @@ async def f1_undercut_window(
         "meta": {
             "source": attacker_laps.source,
             "estimated": True,
+            "model": "target_pits_later",
             "attacker": attacker_number,
             "target": target_number,
             "current_lap": current_lap,

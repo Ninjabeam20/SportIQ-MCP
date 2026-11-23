@@ -158,8 +158,11 @@ async def test_f1_undercut_window_returns_viability():
             session_key=9877, attacker_number=1, target_number=16, current_lap=25
         )
     assert "data" in result
-    assert "viable" in result["data"]
+    assert result["data"]["viable"] is True
+    assert result["data"]["laps_to_clear"] == 2
+    assert result["data"]["laps_to_clear_if_target_stays_out"] == 16
     assert result["meta"]["estimated"] is True
+    assert result["meta"]["model"] == "target_pits_later"
     # Circuit did not resolve -> generic default, flagged false.
     assert result["meta"]["circuit_profile"] is False
 
