@@ -1,0 +1,73 @@
+name: docker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - uv.lock
+      - pyproject.toml
+      - "src/**"
+      - .github/workflows/docker.yml
+  pull_request:
+    paths:
+      - Dockerfile
+      - uv.lock
+      - pyproject.toml
+      - "src/**"
+      - .github/workflows/docker.yml
+
+permissions:
+  contents: read
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build image
+        run: docker build -t sportiq:ci .
+
+      - name: Smoke-test /healthz and container healthcheck
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker rm -f sportiq-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run -d --name sportiq-ci -p 127.0.0.1:8080:8080 sportiq:ci
+
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Container did not respond on /healthz within 60s"
+            docker logs sportiq-ci || true
+            exit 1
+          fi
+
+          health_status=""
+          for _ in $(seq 1 60); do
+            health_status=$(docker inspect -f '{{.State.Health.Status}}' sportiq-ci)
+            if [ "$health_status" = "healthy" ]; then
+              break
+            fi
+            if [ "$health_status" = "unhealthy" ]; then
+              echo "Container became unhealthy"
+              docker logs sportiq-ci || true
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$health_status" != "healthy" ]; then
+            echo "Expected container health status 'healthy', got '$health_status'"
+            docker logs sportiq-ci || true
+            exit 1
+          fi
