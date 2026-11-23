@@ -3,7 +3,7 @@ name = "sportiq-mcp"
 version = "0.4.0"
 description = "MCP server for FIFA World Cup 2026 football, Formula 1, and IPL cricket intelligence tools."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 license = { text = "MIT" }
 authors = [{ name = "Utkarsh Gupta", email = "utkarshgupta885@gmail.com" }]
 keywords = ["mcp", "football", "f1", "cricket", "fantasy", "sports"]
