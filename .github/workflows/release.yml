@@ -17,7 +17,7 @@ jobs:
       id-token: write   # OIDC Trusted Publishing (ADR-0010)
       contents: read    # actions/checkout requires this
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install CBC solver
         # dream11_solver.py calls COIN_CMD(), which needs a `cbc` binary on PATH.
