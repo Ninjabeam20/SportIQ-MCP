@@ -18,7 +18,8 @@ Free-tier limits per source. NEVER bypass cache to "make sure data is fresh." Bu
 ## Enforcement
 
 - `core/ratelimit.py` keeps per-source token buckets in Redis/diskcache.
-- Before each adapter call, the chain checks budget. If exhausted, the chain skips that adapter and tries the next.
+- On HTTP `/mcp`, `RequestLimitMiddleware` binds the hashed client rate key (`_rate_key`, collapsing IPv6 to `/64`) into a context variable so `reserve_window()` also caps each client to a daily share (`per_client_day` or `max(1, per_day // 4)`); stdio and unkeyed internal calls skip the per-client cap.
+- Before each adapter call, the chain checks budget. If exhausted (globally or for the calling HTTP client), the chain skips that adapter and tries the next.
 - `sportiq_health()` surfaces remaining quota per source.
 
 ## When you add a new source

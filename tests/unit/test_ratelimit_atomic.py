@@ -65,3 +65,55 @@ async def test_refund_after_window_rollover_returns_the_charged_window(monkeypat
     assert await reserve(budget) is True  # the new window's only slot
     await refund(budget, first)  # first fetch failed after the rollover
     assert await reserve(budget) is False  # new window still full
+
+
+@pytest.mark.asyncio
+async def test_reserve_caps_single_client_to_quarter_of_daily_budget():
+    from sportiq.core.ratelimit import reset_current_client_key, set_current_client_key
+
+    budget = Budget(source="client-share-test", per_day=8)
+
+    tok_a = set_current_client_key("client-a")
+    try:
+        assert await reserve(budget) is True
+        assert await reserve(budget) is True
+        assert await reserve(budget) is False  # capped at 8 // 4 == 2
+    finally:
+        reset_current_client_key(tok_a)
+
+    tok_b = set_current_client_key("client-b")
+    try:
+        assert await reserve(budget) is True
+    finally:
+        reset_current_client_key(tok_b)
+
+    assert (await remaining(budget))["per_day"] == 5
+
+
+@pytest.mark.asyncio
+async def test_refund_restores_per_client_daily_token():
+    from sportiq.core.ratelimit import (
+        refund,
+        reserve_window,
+        reset_current_client_key,
+        set_current_client_key,
+    )
+
+    budget = Budget(source="client-refund-test", per_day=4)
+    tok = set_current_client_key("client-a")
+    try:
+        res = await reserve_window(budget)
+        assert res is not None
+        assert await reserve(budget) is False
+        await refund(budget, res)
+        assert await reserve(budget) is True
+    finally:
+        reset_current_client_key(tok)
+
+
+@pytest.mark.asyncio
+async def test_reserve_skips_client_cap_when_no_client_context():
+    budget = Budget(source="no-client-ctx-test", per_day=4)
+    for _ in range(4):
+        assert await reserve(budget) is True
+    assert await reserve(budget) is False
