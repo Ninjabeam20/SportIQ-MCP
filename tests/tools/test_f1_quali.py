@@ -1,4 +1,5 @@
 """Tool-layer tests for f1_qualifying_analysis."""
+
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -39,9 +40,10 @@ async def test_valid_returns_envelope():
     mock_laps.data_age_seconds = 5
     mock_laps.duration_ms = 10
 
-    with patch("sportiq.f1.intel_tools.f1_drivers_chain") as md, patch(
-        "sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock
-    ) as ml:
+    with (
+        patch("sportiq.f1.intel_tools.f1_drivers_chain") as md,
+        patch("sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock) as ml,
+    ):
         md.fetch = AsyncMock(return_value=mock_drivers)
         ml.return_value = mock_laps
         result = await f1_qualifying_analysis(9222)
@@ -86,9 +88,10 @@ def _laps_result(driver_number: int, lap_duration: float) -> MagicMock:
 async def test_every_lap_fetch_failed_returns_all_sources_failed():
     # C07.6: an empty grid read as "nobody set a time"; an outage must say so.
     attempts = [{"name": "openf1", "error": "timeout"}]
-    with patch("sportiq.f1.intel_tools.f1_drivers_chain") as md, patch(
-        "sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock
-    ) as ml:
+    with (
+        patch("sportiq.f1.intel_tools.f1_drivers_chain") as md,
+        patch("sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock) as ml,
+    ):
         md.fetch = AsyncMock(return_value=_two_drivers())
         ml.side_effect = AllSourcesFailedError("no laps", attempts=attempts)
         result = await f1_qualifying_analysis(9222)
@@ -101,9 +104,10 @@ async def test_every_lap_fetch_failed_returns_all_sources_failed():
 async def test_no_timed_laps_without_outage_returns_not_found():
     from sportiq.core.errors import NotFoundError
 
-    with patch("sportiq.f1.intel_tools.f1_drivers_chain") as md, patch(
-        "sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock
-    ) as ml:
+    with (
+        patch("sportiq.f1.intel_tools.f1_drivers_chain") as md,
+        patch("sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock) as ml,
+    ):
         md.fetch = AsyncMock(return_value=_two_drivers())
         ml.side_effect = NotFoundError("no laps")
         result = await f1_qualifying_analysis(9222)
@@ -117,8 +121,9 @@ async def test_partial_lap_failure_reports_drivers_missing_laps():
             raise AllSourcesFailedError("down", attempts=[])
         return _laps_result(driver_number, 89.3)
 
-    with patch("sportiq.f1.intel_tools.f1_drivers_chain") as md, patch(
-        "sportiq.f1.intel_tools._fetch_driver_laps", side_effect=_laps
+    with (
+        patch("sportiq.f1.intel_tools.f1_drivers_chain") as md,
+        patch("sportiq.f1.intel_tools._fetch_driver_laps", side_effect=_laps),
     ):
         md.fetch = AsyncMock(return_value=_two_drivers())
         result = await f1_qualifying_analysis(9222)
@@ -130,9 +135,10 @@ async def test_partial_lap_failure_reports_drivers_missing_laps():
 async def test_unexpected_lap_failure_reraises():
     drivers = MagicMock()
     drivers.value = {"drivers": [{"driver_number": 1}]}
-    with patch("sportiq.f1.intel_tools.f1_drivers_chain") as md, patch(
-        "sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock
-    ) as ml:
+    with (
+        patch("sportiq.f1.intel_tools.f1_drivers_chain") as md,
+        patch("sportiq.f1.intel_tools._fetch_driver_laps", new_callable=AsyncMock) as ml,
+    ):
         md.fetch = AsyncMock(return_value=drivers)
         ml.side_effect = RuntimeError("unexpected lap bug")
         with pytest.raises(RuntimeError, match="unexpected lap bug"):
@@ -144,7 +150,9 @@ async def test_not_found_propagates_attempts():
 
     attempts = [{"name": "openf1", "error": "session 9222 not found"}]
     with patch("sportiq.f1.intel_tools.f1_drivers_chain") as mock_chain:
-        mock_chain.fetch = AsyncMock(side_effect=NotFoundError("session not found", attempts=attempts))
+        mock_chain.fetch = AsyncMock(
+            side_effect=NotFoundError("session not found", attempts=attempts)
+        )
         result = await f1_qualifying_analysis(9222)
 
     assert result["error"]["code"] == "NOT_FOUND"

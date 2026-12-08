@@ -1,4 +1,5 @@
 """Tests for undercut window model."""
+
 from __future__ import annotations
 
 import pytest

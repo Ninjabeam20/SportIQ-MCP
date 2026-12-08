@@ -3,6 +3,7 @@
 undercut_window() determines how many laps the target must stay out after the
 attacker stops for the attacker to come out ahead once both cars have pitted.
 """
+
 from __future__ import annotations
 
 import math
