@@ -55,7 +55,7 @@ by Cloud Run is trusted only when its `K_SERVICE` marker is present. When
 `CF-Connecting-IP` and `X-Forwarded-For` is ignored. Other environments use the ASGI peer
 address. Do not set `K_SERVICE` on the home-server container. Do not copy
 `sportiq-keepwarm` (no cron, sidecar, or `/mcp` pinger). Initialize-body telemetry
-capture is capped at 64 KiB, and the five expensive simulation/strategy/solver tools share a
+capture is capped at 64 KiB, and the seven expensive simulation/strategy/solver tools share a
 concurrency limit of two.
 
 Rate counters are per process. The hosted policy therefore requires **one replica**

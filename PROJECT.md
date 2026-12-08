@@ -3,8 +3,8 @@
 > Deep knowledge-transfer document, written 2026-07-07 against v0.3.1 (commit `b7a1392`),
 > refreshed 2026-07-14 on `codex_changes`, and again **2026-08-30** after Task 8 flip
 > (package version 0.3.2; live connector is the Dell home server; Task 9 deleted
-> Cloud Run 2026-09-02), and **2026-10-22** for the opus remediation (package version 0.4.0, release
-> pending: 46 tools, 7 MCP resources). Read this first. For known weaknesses read `GAPS.md`. For operational
+> Cloud Run 2026-09-02), and **2026-10-22** for the opus remediation (package version 0.4.0, released
+> 2026-10-23 (PyPI, MCP registry, Dell); 46 tools, 7 MCP resources). Read this first. For known weaknesses read `GAPS.md`. For operational
 > rules read `CLAUDE.md`.
 
 ---

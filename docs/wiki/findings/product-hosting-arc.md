@@ -3,7 +3,7 @@ title: Product and hosting arc (GCP → paid → free → home server)
 type: finding
 tags: [hosting, cloud-run, home-server, monetization, history, uptime, waf]
 sources: [chat, cloud.md, 0011-pro-entitlement-gate, home-server-cutover]
-last_updated: 2026-10-23
+last_updated: 2026-12-08
 related: [[0011-pro-entitlement-gate]], [[home-server-cutover]], [[hosted-url-and-release-drift]], [[mac-cutover-inventory]], [[stateless-lifespan-teardown]], [[sportiq-health]]
 ---
 
@@ -30,6 +30,8 @@ One-page timeline of how SportIQ was hosted and sold. Read this when GitHub and 
 | PyPI / `uvx sportiq-mcp` | **0.4.0** (tag `v0.4.0`, 2026-10-23); official MCP registry 0.4.0, remotes = Dell URL |
 | Glama listing | Dell URL after owner GitHub sync (2026-09-02) |
 | Product | every tool free; no SportIQ paywall |
+
+- **2026-11-07:** live `0.4.0` verified (`/healthz` 200, 46 tools, TLS to 2027-02-01, registry `0.4.0` `isLatest`).
 
 ## Final check (2026-09-02)
 

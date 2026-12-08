@@ -32,7 +32,7 @@ extra informational calls unless the user explicitly asks for them.
    — 2 calls.
 
 ### "Compare model vs market for today's cricket"
-1. `cricket_find_value_bets()` — 1 call. Returns matches with edge > 0.
+1. `cricket_find_value_bets()` — 1 call. Screens IPL odds events; `value_bets` stays empty until a cricket win model is wired (C09.5).
 
 ### "Who won the World Cup 2026?" / "How did the model do?"
 1. `football_simulate_bracket()` — 1 call. The tournament ended with the

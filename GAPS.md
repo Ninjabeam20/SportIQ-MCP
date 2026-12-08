@@ -20,6 +20,15 @@
 
 ---
 
+## Status snapshot 2026-12-08 (audit branch `work/audit-2026-11-07`)
+
+Incremental fixes and hardening landed on `work/audit-2026-11-07` ahead of `v0.4.0` (2026-10-22 snapshot kept below):
+
+- **F-01 / Cricket correctness (Gate G1):** live CricAPI role aliases (`Batsman`, `WK-Batsman`, batting/bowling all-rounders) normalized, bowler form scoring and neutral 50 fallback fixed, identical-team guard added, `football-data.org` keyless skip added, F1 championship sim defaults to current UTC year, CI security/Docker workflows hardened (`C01.2`–`C01.5`).
+- **F1 model correctness (Gate G2):** pit strategy respects `safe_window_laps` and uses decision-lap weather, undercut models target pitting later with median recent pace (no invented `83.0` lap time), weather impact checks recent rain window, qualifying analysis errors on total lap-fetch failure.
+- **Core hardening (Gate G3, `C08.2`–`C08.4`):** HTTP rate limiting (`GAPS #1`) strengthened with IPv6 `/64` prefix collapsing (`core/request_limits.py`) and per-client daily share caps (`max(1, per_day // 4)`) on shared upstream API quotas (`core/ratelimit.py`); single-worker capacity baseline recorded in `docs/wiki/findings/capacity-one-worker.md` via `scripts/load_test_local.py`.
+- **Unchanged open items from 2026-10-22:** `#10` (Redis re-probe), `#15` (real per-player cricket form, tracked as `C09.4`), `#16` (MCP SDK v2), `#17` (live CricAPI squads lacking contest credits), `#18` (generated-squad role shortfalls), `#19` (Cricsheet licence confirmation).
+
 ## Status snapshot 2026-10-22 (opus remediation, branch `opus/remediation`)
 
 File:line evidence checked against the working tree on 2026-10-22. The 2026-09-25 snapshot
