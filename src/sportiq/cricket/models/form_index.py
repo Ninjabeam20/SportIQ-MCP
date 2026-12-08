@@ -54,7 +54,7 @@ def _weighted_recent(innings: list[dict]) -> tuple[float, int]:
 
 def _career_baseline(career_avg: float, career_sr: float) -> float:
     """A coarse 0..100ish baseline from career batting numbers."""
-    avg_part = max(0.0, min(60.0, career_avg))            # 0..60 → 0..60
+    avg_part = max(0.0, min(60.0, career_avg))  # 0..60 → 0..60
     sr_part = max(0.0, min(40.0, (career_sr - 100.0) * 0.4))  # SR 100..200 → 0..40
     return avg_part + sr_part
 

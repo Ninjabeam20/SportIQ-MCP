@@ -23,7 +23,7 @@ def test_empty_recent_falls_back_to_career_baseline():
 
 def test_rising_trend_when_latest_is_explosive():
     innings = [
-        {"runs": 80, "balls": 40},   # latest
+        {"runs": 80, "balls": 40},  # latest
         {"runs": 10, "balls": 12},
         {"runs": 5, "balls": 8},
         {"runs": 12, "balls": 14},
@@ -35,7 +35,7 @@ def test_rising_trend_when_latest_is_explosive():
 
 def test_falling_trend_when_latest_is_collapse():
     innings = [
-        {"runs": 2, "balls": 5},     # latest — duck-ish
+        {"runs": 2, "balls": 5},  # latest — duck-ish
         {"runs": 60, "balls": 38},
         {"runs": 45, "balls": 28},
         {"runs": 72, "balls": 50},
@@ -60,6 +60,7 @@ def test_samples_reflects_only_recent_window():
 
 
 # --- Cassette-shape tests (unwrapped CricAPI and RapidAPI) ---
+
 
 def test_player_form_index_unwrapped_cricapi():
     """Unwrapped CricAPI cassette payload derives non-50 form score from career stats."""
