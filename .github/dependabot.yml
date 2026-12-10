@@ -4,10 +4,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # mcp 2.x removes mcp.server.fastmcp (ADR-0013); pin stays >=1.30.0,<2.
+      - dependency-name: "mcp"
+        versions: [">= 2.0.0"]
     groups:
       uv-dependencies:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -31,7 +38,16 @@ updates:
     directory: "/website"
     schedule:
       interval: "weekly"
+    ignore:
+      # Next.js 16 removes next lint; Tailwind v4 requires @tailwindcss/postcss migration.
+      - dependency-name: "next"
+        versions: [">= 16.0.0"]
+      - dependency-name: "tailwindcss"
+        versions: [">= 4.0.0"]
     groups:
       website-npm:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"

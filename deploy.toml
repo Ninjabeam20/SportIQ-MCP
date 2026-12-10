@@ -1,0 +1,17 @@
+# DeployBot configuration for SportIQ MCP (home-server).
+# Secrets stay server-side in a remote .env file (never uploaded from local .env).
+# Mounts the two persistent Docker volumes (pass --adopt when migrating existing volumes).
+
+name = "sportiq"
+domain = "sportiq.utkarshgupta.org"
+type = "mcp"
+strategy = "recreate"
+port = 8080
+health = "/healthz"
+mcp_path = "/mcp"
+memory = "1536m"
+remote_env_file = ".env"
+
+[volumes]
+"/var/cache/sportiq" = "sportiq_sportiq-cache"
+"/var/log/sportiq" = "sportiq_sportiq-analytics"
