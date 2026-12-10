@@ -24,6 +24,6 @@
     "eslint": "^8",
     "eslint-config-next": "15.5.19",
     "postcss": "^8",
-    "typescript": "^5"
+    "typescript": "^7"
   }
 }
