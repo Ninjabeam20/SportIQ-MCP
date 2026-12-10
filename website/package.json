@@ -22,7 +22,7 @@
     "@types/react-dom": "^19",
     "autoprefixer": "^10.4.16",
     "eslint": "^8",
-    "eslint-config-next": "15.5.19",
+    "eslint-config-next": "16.5.1",
     "postcss": "^8",
     "typescript": "^5"
   }
