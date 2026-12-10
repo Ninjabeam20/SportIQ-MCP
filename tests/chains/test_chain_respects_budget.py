@@ -116,3 +116,44 @@ async def test_concurrent_different_keys_cannot_overspend_budget():
     assert _OK.calls == 5
     rem = await remaining(Budget(source="chain_race_keys", per_day=5))
     assert rem["per_day"] == 0
+
+
+async def test_chain_skips_adapter_for_throttled_client_while_serving_other_clients():
+    from sportiq.core.ratelimit import reset_current_client_key, set_current_client_key
+
+    class _DailyAdapter:
+        name = "daily_budgeted"
+        budget = Budget(source="chain_client_share", per_day=4)
+
+        async def fetch(self, **kwargs) -> dict:
+            return {"served_by": "daily_budgeted"}
+
+        async def healthcheck(self) -> bool:
+            return True
+
+    chain = FallbackChain(
+        name="cricket:client_share",
+        adapters=[_DailyAdapter(), _FreeFallback()],
+        cache_key_fn=_key,
+        fresh_ttl=0,
+        stale_ttl=0,
+    )
+
+    tok1 = set_current_client_key("c1")
+    try:
+        first = await chain.fetch(q="1")
+        assert first.source == "daily_budgeted"
+        second = await chain.fetch(q="2")
+        assert second.source == "fallback"
+        skipped = [a for a in second.attempts if a.get("status") == "skipped"]
+        assert len(skipped) == 1
+        assert skipped[0]["reason"] == "rate_limited"
+    finally:
+        reset_current_client_key(tok1)
+
+    tok2 = set_current_client_key("c2")
+    try:
+        other = await chain.fetch(q="3")
+        assert other.source == "daily_budgeted"
+    finally:
+        reset_current_client_key(tok2)

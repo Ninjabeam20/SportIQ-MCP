@@ -28,7 +28,7 @@ from sportiq.cricket.data.scoring import SCORING_PROFILE
 from sportiq.cricket.match_resolver import resolve_match
 from sportiq.cricket.models.captain_score import expected_points
 from sportiq.cricket.models.dream11_solver import solve as _solve_dream11
-from sportiq.cricket.models.form_index import compute_form_index
+from sportiq.cricket.models.form_index import NEUTRAL_FORM, compute_form_index
 from sportiq.cricket.models.head_to_head import summarise_h2h
 from sportiq.cricket.models.pitch_report import pitch_report as _pitch_report
 from sportiq.cricket.models.player_matchup import (
@@ -85,6 +85,12 @@ def _resolve_teams(team_a: str, team_b: str) -> tuple[str, str] | Envelope:
                 suggestion=f"Known teams: {', '.join(sorted(codes))}",
             )
         resolved.append(code)
+    if resolved[0] == resolved[1]:
+        return error_envelope(
+            code="INVALID_INPUT",
+            message="team_a and team_b must be different teams.",
+            suggestion="e.g. team_a='MI', team_b='CSK'.",
+        )
     return resolved[0], resolved[1]
 
 
@@ -432,14 +438,28 @@ async def cricket_differential_picks(
     }
 
 
-def _t20_career_numbers(stats_payload: dict) -> tuple[float, float]:
-    """Pull T20I career average + strike rate out of a player_stats payload.
+def _t20_career_numbers(
+    stats_payload: dict,
+) -> tuple[float, float, float | None, float | None, bool]:
+    """Pull T20I career batting and bowling numbers out of a player_stats payload.
 
     Handles CricAPI wrapped/unwrapped ``stats`` and RapidAPI Cricbuzz ``values``.
-    Falls back to ``0.0`` per field if the upstream shape is unrecognised.
+    Returns ``(batting_avg, strike_rate, bowling_avg, economy, any_numbers)``:
+    batting fields fall back to ``0.0``, bowling fields stay ``None`` when absent,
+    and ``any_numbers`` is False when none of the four is recognisable.
     """
     extracted = extract_player_stats(stats_payload)
-    return float(extracted.get("batting_avg") or 0.0), float(extracted.get("strike_rate") or 0.0)
+    any_numbers = any(
+        extracted.get(k) is not None
+        for k in ("batting_avg", "strike_rate", "bowling_avg", "economy_rate")
+    )
+    return (
+        float(extracted.get("batting_avg") or 0.0),
+        float(extracted.get("strike_rate") or 0.0),
+        extracted.get("bowling_avg"),
+        extracted.get("economy_rate"),
+        any_numbers,
+    )
 
 
 async def cricket_player_form_index(player_id: str) -> Envelope:
@@ -449,9 +469,14 @@ async def cricket_player_form_index(player_id: str) -> Envelope:
         player_id: Upstream player identifier (CricAPI/Cricbuzz id).
 
     Returns:
-        data.form_score: 0..100 indicator.
+        data.form_score: 0..100 indicator (higher of the batting and bowling
+            career baselines); a neutral 50 when the stats carry no
+            recognisable career numbers.
         data.trend: "rising" / "stable" / "falling".
         data.samples: how many recent innings were available.
+        data.career_avg, data.career_sr: T20 batting average and strike rate.
+        data.career_bowling_avg, data.career_economy: T20 bowling average and
+            economy rate, or null when the source has none.
         meta.source: which adapter served the underlying stats.
         meta.estimated: true.
     """
@@ -469,13 +494,29 @@ async def cricket_player_form_index(player_id: str) -> Envelope:
     except NotFoundError as e:
         return error_envelope(code="NOT_FOUND", message=str(e))
 
-    avg, sr = _t20_career_numbers(stats_result.value)
+    avg, sr, bowl_avg, econ, any_numbers = _t20_career_numbers(stats_result.value)
     # Phase 2 has no per-innings recent stream from the upstreams — we only
     # have career numbers. Pass an empty recent list so the model falls back
     # to the career baseline. (Recent-innings ingestion is a follow-up.)
-    form = compute_form_index([], career_avg=avg, career_sr=sr)
+    if any_numbers:
+        form = compute_form_index(
+            [],
+            career_avg=avg,
+            career_sr=sr,
+            career_bowling_avg=bowl_avg,
+            career_economy=econ,
+        )
+    else:
+        form = dict(NEUTRAL_FORM)
     return {
-        "data": {**form, "player_id": player_id, "career_avg": avg, "career_sr": sr},
+        "data": {
+            **form,
+            "player_id": player_id,
+            "career_avg": avg,
+            "career_sr": sr,
+            "career_bowling_avg": bowl_avg,
+            "career_economy": econ,
+        },
         "meta": {
             "source": stats_result.source,
             "estimated": True,
@@ -557,7 +598,12 @@ async def cricket_head_to_head(team_a: str, team_b: str) -> Envelope:
         return error_envelope(
             code="INVALID_INPUT", message="team identifiers must not exceed 200 characters."
         )
-    if team_a.casefold() == team_b.casefold():
+    codes = seed_team_codes()
+    # IPL codes and names resolve ("MI" == "Mumbai Indians"); other teams keep the
+    # plain-text comparison.
+    if (resolve_team_code(team_a, codes) or team_a).casefold() == (
+        resolve_team_code(team_b, codes) or team_b
+    ).casefold():
         return error_envelope(code="INVALID_INPUT", message="team_a and team_b must be different.")
 
     # --- fetch squads (independent — gather) ---

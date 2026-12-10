@@ -25,8 +25,9 @@ def test_unknown_circuit_key_returns_none():
 
 
 def test_pit_loss_spread_changes_undercut_verdict():
-    """Two real circuits with different measured pit loss give different undercut
-    math for identical pace/gap inputs — the whole point of per-circuit profiles."""
+    """Two real circuits with different measured pit loss give different stay-out
+    undercut math for identical pace/gap inputs — the whole point of per-circuit
+    profiles — while target-pits-later laps_to_clear cancels pit loss."""
     profiles = load_circuit_profiles()
     losses = sorted(p["pit_loss_s"] for p in profiles.values())
     low, high = losses[0], losses[-1]
@@ -37,7 +38,11 @@ def test_pit_loss_spread_changes_undercut_verdict():
     kw = dict(driver_pace_s=80.0, target_pace_s=83.0, fresh_tyre_delta_s=1.5, gap_to_target_s=2.0)
     verdict_low = undercut_window(pit_loss_s=low, **kw)
     verdict_high = undercut_window(pit_loss_s=high, **kw)
-    assert verdict_low["laps_to_clear"] != verdict_high["laps_to_clear"]
+    assert verdict_low["laps_to_clear"] == verdict_high["laps_to_clear"]
+    assert (
+        verdict_low["laps_to_clear_if_target_stays_out"]
+        != verdict_high["laps_to_clear_if_target_stays_out"]
+    )
 
 
 def test_circuits_include_madrid_flagged_low_sample():

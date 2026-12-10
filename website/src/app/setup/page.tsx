@@ -5,12 +5,16 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Quickstart from "@/components/Quickstart";
 import BackgroundCarousel from "@/components/BackgroundCarousel";
+import {
+  CopyHostedUrlButton,
+  RemoteClientSnippets,
+} from "@/components/SetupClientSections";
 import { LINKS } from "@/config/links";
 
 export const metadata: Metadata = {
-  title: "Set up SportIQ — connect it to Claude, ChatGPT or Cursor",
+  title: "Set up SportIQ — connect it to Claude, ChatGPT, Cursor or VS Code",
   description:
-    "Step-by-step setup for SportIQ: add the hosted MCP server as a custom connector in Claude, ChatGPT or Cursor and start asking. All 46 tools are free; the hosted server needs no key.",
+    "Step-by-step setup for SportIQ: add the hosted MCP server in Claude, ChatGPT, Cursor, or VS Code and start asking. All 46 tools are free — keyless tools work out of the box, and key-gated feeds report the missing key name.",
   alternates: { canonical: "/setup" },
 };
 
@@ -18,12 +22,12 @@ const STEPS = [
   {
     n: 1,
     title: "Add the connector",
-    body: "Paste the hosted SportIQ URL into your AI client as a custom MCP connector — or run it locally with uvx.",
+    body: "Copy the hosted SportIQ URL into your AI client as a remote MCP server — or run it locally with uvx.",
   },
   {
     n: 2,
     title: "Start asking",
-    body: "That's it. All 46 tools — data and full intelligence layer — are free and live immediately. The hosted server needs no key; some live feeds need provider keys when self-hosting.",
+    body: "All 46 tools are free. Keyless tools (World Cup 2026 results & replays, F1 OpenF1 telemetry & pit strategy, Dream11 optimizer) work out of the box on the hosted server. Provider-backed live feeds and odds require your own API key locally — any tool missing a key names the env var you need in its error suggestion.",
   },
 ];
 
@@ -38,21 +42,21 @@ const CLIENTS = [
     ],
   },
   {
-    name: "ChatGPT / Cursor",
-    tag: "Any MCP client",
+    name: "Claude Code / Cursor / VS Code",
+    tag: "Remote HTTP MCP",
     steps: [
-      "Open your client's MCP / connectors settings.",
-      "Add a new server pointing at the hosted URL (or the uvx command).",
-      "Reload — the SportIQ tools appear in the tool list.",
+      "Use the copyable remote HTTP command or JSON snippet below.",
+      "Point your client at the hosted URL (no local install needed).",
+      "Reload — the SportIQ tools appear in your tool list.",
     ],
   },
   {
     name: "Local (uvx)",
-    tag: "Run it yourself",
+    tag: "Run with BYO keys",
     steps: [
       "Make sure uv is installed (pipx install uv).",
       "Run uvx sportiq-mcp, or add the JSON config to claude_desktop_config.json.",
-      "Optionally set data-source API keys in the env block.",
+      "Set optional provider keys (CRICAPI_KEY, APIFOOTBALL_KEY, FOOTBALLDATA_KEY, THEODDS_KEY) in env when you want live/odds feeds.",
     ],
   },
 ];
@@ -74,30 +78,23 @@ export default function SetupPage() {
               From zero to analyst in 2 steps
             </h1>
             <p className="text-lg text-white/70 leading-relaxed">
-              SportIQ runs as a hosted MCP server. Add it as a custom connector in
-              Claude, ChatGPT or Cursor and start asking. Two minutes, no build
-              step — and every tool is free.
+              SportIQ runs as a hosted MCP server. Add it as a remote connector in
+              Claude, ChatGPT, Cursor, or VS Code and start asking — keyless tools
+              work immediately, and every tool is free.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+              <CopyHostedUrlButton />
               <a
-                href={LINKS.sponsors}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-action-blue border border-action-blue rounded-full hover:bg-action-blue hover:text-white transition-colors"
-              >
-                Sponsor the project &rarr;
-              </a>
-              <Link
-                href="/#sponsor"
+                href="#remote-configs"
                 className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white border border-white/20 rounded-full hover:bg-white/10 transition-colors"
               >
-                Support tiers
-              </Link>
+                Client snippets &darr;
+              </a>
             </div>
           </div>
         </section>
 
-        {/* 3-step summary */}
+        {/* 2-step summary */}
         <section className="pb-8">
           <div className="max-w-5xl mx-auto px-4">
             <div className="grid md:grid-cols-2 gap-6">
@@ -129,9 +126,10 @@ export default function SetupPage() {
               <p className="text-sm text-white/60 mb-3">
                 Hosted MCP endpoint — every tool is free:
               </p>
-              <code className="block font-mono text-sm sm:text-base text-action-blue break-all bg-black/30 rounded-xl px-4 py-3 border border-white/10">
+              <code className="block font-mono text-sm sm:text-base text-action-blue break-all bg-black/30 rounded-xl px-4 py-3 border border-white/10 mb-5">
                 {LINKS.hostedMcp}
               </code>
+              <CopyHostedUrlButton />
             </div>
           </div>
         </section>
@@ -145,11 +143,11 @@ export default function SetupPage() {
             <div className="grid md:grid-cols-3 gap-6">
               {CLIENTS.map((c) => (
                 <div key={c.name} className="glass-panel rounded-2xl p-6">
-                  <div className="flex items-baseline justify-between mb-5">
+                  <div className="flex items-baseline justify-between gap-2 mb-5">
                     <h3 className="font-oswald text-xl uppercase tracking-tight text-white">
                       {c.name}
                     </h3>
-                    <span className="font-mono text-[11px] text-action-blue uppercase tracking-wider">
+                    <span className="font-mono text-[11px] text-action-blue uppercase tracking-wider shrink-0">
                       {c.tag}
                     </span>
                   </div>
@@ -169,7 +167,10 @@ export default function SetupPage() {
           </div>
         </section>
 
-        {/* Copyable config (reused) */}
+        {/* Remote HTTP client snippets (Claude Code, Cursor, VS Code) */}
+        <RemoteClientSnippets />
+
+        {/* Copyable local config (reused) */}
         <Quickstart />
 
         {/* Screenshot walkthrough */}
@@ -186,7 +187,7 @@ export default function SetupPage() {
                 { n: 1, caption: "Settings → Connectors → Add custom connector" },
                 { n: 2, caption: "Paste the hosted MCP URL and continue" },
                 { n: 3, caption: "Approve the SportIQ tools" },
-                { n: 4, caption: "Start asking — all 46 tools are live" },
+                { n: 4, caption: "Start asking — keyless tools run immediately (key-gated tools name the missing key)" },
               ].map((shot) => (
                 <figure key={shot.n} className="space-y-3">
                   <div className="relative aspect-[3/2] w-full rounded-xl overflow-hidden glass-panel border-white/20 shadow-2xl bg-black/40">
@@ -210,27 +211,35 @@ export default function SetupPage() {
           </div>
         </section>
 
-        {/* Support callout */}
+        {/* Support callout (Sponsor buttons placed below client setup steps) */}
         <section className="py-12">
           <div className="max-w-3xl mx-auto px-4">
             <div className="glass-panel rounded-2xl p-6 sm:p-8">
               <h3 className="font-oswald text-xl uppercase tracking-tight mb-3 text-white">
                 Support SportIQ
               </h3>
-              <p className="text-sm text-white/70 leading-relaxed mb-4">
+              <p className="text-sm text-white/70 leading-relaxed mb-6">
                 SportIQ is free — all 46 tools. If it saves
                 you time, you can sponsor on GitHub to help cover hosting and
                 keep it maintained. Purely voluntary — you get the same
                 fully-unlocked server either way.
               </p>
-              <a
-                href={LINKS.sponsors}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-action-blue border border-action-blue rounded-full hover:bg-action-blue hover:text-white transition-colors"
-              >
-                Sponsor on GitHub &rarr;
-              </a>
+              <div className="flex flex-wrap items-center gap-4">
+                <a
+                  href={LINKS.sponsors}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-action-blue border border-action-blue rounded-full hover:bg-action-blue hover:text-white transition-colors"
+                >
+                  Sponsor the project &rarr;
+                </a>
+                <Link
+                  href="/#sponsor"
+                  className="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white border border-white/20 rounded-full hover:bg-white/10 transition-colors"
+                >
+                  Support tiers
+                </Link>
+              </div>
             </div>
           </div>
         </section>

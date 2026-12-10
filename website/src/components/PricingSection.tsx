@@ -9,9 +9,10 @@ export default function PricingSection() {
             Support SportIQ
           </h2>
           <p className="text-white/70 max-w-2xl mx-auto">
-            All 46 tools are free. The hosted server needs no key; some live
-            feeds need provider keys when self-hosting.
-            Sponsoring just keeps the servers running and the project maintained.
+            All 46 tools are free. Keyless tools work out of the box on the
+            hosted server; provider-backed feeds and odds need your own API key
+            when running locally. Sponsoring just keeps the servers running and
+            the project maintained.
           </p>
         </div>
 

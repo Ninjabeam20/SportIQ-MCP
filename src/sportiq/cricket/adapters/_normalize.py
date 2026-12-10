@@ -24,6 +24,18 @@ _ROLE_ALIASES = {
     "WICKET-KEEPER": "WK-BAT",
     "WICKETKEEPER": "WK-BAT",
     "KEEPER": "WK-BAT",
+    # Live CricAPI spellings: "WK-Batsman" is in a recorded payload (squad_live.json);
+    # the rest are common variants of the same two roles.
+    "WK-BATSMAN": "WK-BAT",
+    "WK-BATTER": "WK-BAT",
+    "WICKETKEEPER BATTER": "WK-BAT",
+    "WICKETKEEPER BATSMAN": "WK-BAT",
+    "WICKET-KEEPER BATTER": "WK-BAT",
+    "BATTING ALLROUNDER": "ALL",
+    "BOWLING ALLROUNDER": "ALL",
+    "ALL ROUNDER": "ALL",
+    "BATTING ALL-ROUNDER": "ALL",
+    "BOWLING ALL-ROUNDER": "ALL",
 }
 
 

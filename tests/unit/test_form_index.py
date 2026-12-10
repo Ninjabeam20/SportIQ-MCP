@@ -23,7 +23,7 @@ def test_empty_recent_falls_back_to_career_baseline():
 
 def test_rising_trend_when_latest_is_explosive():
     innings = [
-        {"runs": 80, "balls": 40},   # latest
+        {"runs": 80, "balls": 40},  # latest
         {"runs": 10, "balls": 12},
         {"runs": 5, "balls": 8},
         {"runs": 12, "balls": 14},
@@ -35,7 +35,7 @@ def test_rising_trend_when_latest_is_explosive():
 
 def test_falling_trend_when_latest_is_collapse():
     innings = [
-        {"runs": 2, "balls": 5},     # latest — duck-ish
+        {"runs": 2, "balls": 5},  # latest — duck-ish
         {"runs": 60, "balls": 38},
         {"runs": 45, "balls": 28},
         {"runs": 72, "balls": 50},
@@ -60,6 +60,7 @@ def test_samples_reflects_only_recent_window():
 
 
 # --- Cassette-shape tests (unwrapped CricAPI and RapidAPI) ---
+
 
 def test_player_form_index_unwrapped_cricapi():
     """Unwrapped CricAPI cassette payload derives non-50 form score from career stats."""
@@ -100,3 +101,61 @@ def test_player_form_index_rapidapi_career():
     result = player_form_index(rapid_data)
     # T20I avg 51.39, sr 137.96 -> baseline ~66.6
     assert result["form_score"] > 55.0
+
+
+# --- Bowlers and the neutral fallback (C02.4, F-30) ---
+
+_BUMRAH_LIKE = {
+    "data": {
+        "stats": [
+            {"fn": "bowling", "matchtype": "t20i", "stat": "Average", "value": "17.7"},
+            {"fn": "bowling", "matchtype": "t20i", "stat": "Econ", "value": "6.3"},
+        ]
+    }
+}
+
+
+def test_player_form_index_scores_a_strong_bowler():
+    result = player_form_index(_BUMRAH_LIKE)
+    assert 65.0 <= result["form_score"] <= 90.0
+
+
+def test_player_form_index_neutral_50_without_numbers():
+    assert player_form_index({"data": {"stats": []}}) == {
+        "form_score": 50.0,
+        "trend": "stable",
+        "samples": 0,
+    }
+
+
+def test_player_form_index_batter_score_unchanged():
+    """Batters must not move: pinned to the pre-C02.4 value for the Kohli fixture."""
+    import json
+    from pathlib import Path
+
+    fixture_path = Path(__file__).parents[1] / "fixtures" / "cricapi" / "players_info.json"
+    result = player_form_index(json.loads(fixture_path.read_text()))
+    assert abs(result["form_score"] - 66.574) < 1e-9
+
+
+def test_compute_form_index_bowling_baseline_anchor():
+    """Average 18, economy 6.5: economy part 35 + average part 40.5 = 75.5."""
+    result = compute_form_index(
+        [], career_avg=0.0, career_sr=0.0, career_bowling_avg=18.0, career_economy=6.5
+    )
+    assert result["form_score"] == 75.5
+
+
+def test_compute_form_index_one_bowling_input_is_doubled():
+    """Economy only: (10 - 6.5) * 10 = 35, doubled to 70."""
+    result = compute_form_index([], career_avg=0.0, career_sr=0.0, career_economy=6.5)
+    assert result["form_score"] == 70.0
+
+
+def test_compute_form_index_zero_bowling_numbers_are_ignored():
+    """A batter whose source sends bowling average/economy 0 (never bowled) keeps his batting score."""
+    batting_only = compute_form_index([], career_avg=45.0, career_sr=140.0)
+    with_zeros = compute_form_index(
+        [], career_avg=45.0, career_sr=140.0, career_bowling_avg=0.0, career_economy=0.0
+    )
+    assert with_zeros["form_score"] == batting_only["form_score"]

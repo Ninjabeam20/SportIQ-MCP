@@ -9,6 +9,7 @@ import os
 import time
 
 from sportiq.core.cache import get_cache
+from sportiq.core.ratelimit import reset_current_client_key, set_current_client_key
 
 
 def _header(scope: dict, name: bytes) -> str:
@@ -45,6 +46,20 @@ def _client_identity(scope: dict, *, trust_forwarded: bool, trust_cloudflare: bo
     if isinstance(client, (tuple, list)) and client:
         return str(client[0])
     return "unknown"
+
+
+def _rate_key(identity: str) -> str:
+    """Collapse non-IPv4-mapped IPv6 clients to their /64 prefix for rate limiting."""
+    try:
+        addr = ipaddress.ip_address(identity)
+    except ValueError:
+        return identity
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        net = ipaddress.ip_network(f"{addr}/64", strict=False)
+        return f"{net.network_address}/64"
+    return str(addr)
 
 
 async def _json_response(send, status: int, message: str, retry_after: int | None = None) -> None:
@@ -102,7 +117,8 @@ class RequestLimitMiddleware:
             trust_forwarded=self.trust_forwarded,
             trust_cloudflare=self.trust_cloudflare,
         )
-        identity_hash = hashlib.blake2s(identity.encode(), digest_size=8).hexdigest()
+        rate_key = _rate_key(identity)
+        identity_hash = hashlib.blake2s(rate_key.encode(), digest_size=8).hexdigest()
         client_count = await cache.incr_counter(
             f"sportiq:http:client:{window}:{identity_hash}", ttl_seconds=120
         )
@@ -145,4 +161,8 @@ class RequestLimitMiddleware:
                 }
             return await receive()
 
-        await self.app(scope, replay_receive, send)
+        token = set_current_client_key(identity_hash)
+        try:
+            await self.app(scope, replay_receive, send)
+        finally:
+            reset_current_client_key(token)

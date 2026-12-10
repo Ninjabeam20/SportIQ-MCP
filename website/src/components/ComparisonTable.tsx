@@ -20,14 +20,14 @@ export default function ComparisonTable() {
                 Everything&apos;s free
               </h3>
               <p className="text-white/60 text-sm">
-                All 46 tools are free — data layer and full intelligence layer. The hosted server needs no key; some live feeds need provider keys when self-hosting.
+                All 46 tools are free — data layer and full intelligence layer. Keyless tools (World Cup 2026 results &amp; replays, F1 OpenF1 telemetry &amp; pit strategy, Dream11 optimizer) work out of the box on the hosted server; provider-backed feeds and odds require your own API key when running locally, and tools needing a key return the missing env var name in their error suggestion.
               </p>
             </div>
 
             <ul className="grid md:grid-cols-2 gap-x-12 gap-y-6">
               <li className="flex items-start gap-4 text-white/80">
                 <span className="text-white/40 mt-1">✓</span>
-                <span>Live scores, fixtures, standings, squads &amp; odds</span>
+                <span>World Cup 2026 results, F1 OpenF1 telemetry &amp; IPL squads keyless; live feeds &amp; odds with BYO keys</span>
               </li>
               <li className="flex items-start gap-4 text-white">
                 <span className="text-action-blue mt-1">✦</span>
@@ -35,7 +35,7 @@ export default function ComparisonTable() {
               </li>
               <li className="flex items-start gap-4 text-white">
                 <span className="text-action-blue mt-1">✦</span>
-                <span className="font-medium">F1 title-race sim, pit strategy + tyre degradation</span>
+                <span className="font-medium">F1 championship sim, pit strategy + tyre degradation</span>
               </li>
               <li className="flex items-start gap-4 text-white">
                 <span className="text-action-blue mt-1">✦</span>
@@ -43,7 +43,7 @@ export default function ComparisonTable() {
               </li>
               <li className="flex items-start gap-4 text-white">
                 <span className="text-action-blue mt-1">✦</span>
-                <span className="font-medium">Model-vs-market edges (positive-EV filtered) — model probability vs the bookmaker line</span>
+                <span className="font-medium">Model-vs-market edges (positive-EV filtered) — returns a market when open and keyed, otherwise says which key is needed</span>
               </li>
               <li className="flex items-start gap-4 text-white/80">
                 <span className="text-white/40 mt-1">✓</span>

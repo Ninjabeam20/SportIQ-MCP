@@ -9,6 +9,12 @@ export default function TrustStrip() {
   const sectionRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setToolsCount(46);
+      return;
+    }
+
+    let timer: ReturnType<typeof setInterval> | undefined;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
@@ -16,8 +22,8 @@ export default function TrustStrip() {
           const target = 46;
           const duration = 1500;
           const increment = target / (duration / 16);
-          
-          const timer = setInterval(() => {
+
+          timer = setInterval(() => {
             start += increment;
             if (start >= target) {
               setToolsCount(target);
@@ -26,18 +32,23 @@ export default function TrustStrip() {
               setToolsCount(Math.floor(start));
             }
           }, 16);
-          
+
           observer.disconnect();
         }
       },
       { threshold: 0.1 }
     );
-    
+
     if (sectionRef.current) {
       observer.observe(sectionRef.current);
     }
-    
-    return () => observer.disconnect();
+
+    return () => {
+      observer.disconnect();
+      if (timer) {
+        clearInterval(timer);
+      }
+    };
   }, []);
 
   return (

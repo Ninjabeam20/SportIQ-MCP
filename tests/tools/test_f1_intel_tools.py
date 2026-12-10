@@ -158,8 +158,11 @@ async def test_f1_undercut_window_returns_viability():
             session_key=9877, attacker_number=1, target_number=16, current_lap=25
         )
     assert "data" in result
-    assert "viable" in result["data"]
+    assert result["data"]["viable"] is True
+    assert result["data"]["laps_to_clear"] == 2
+    assert result["data"]["laps_to_clear_if_target_stays_out"] == 16
     assert result["meta"]["estimated"] is True
+    assert result["meta"]["model"] == "target_pits_later"
     # Circuit did not resolve -> generic default, flagged false.
     assert result["meta"]["circuit_profile"] is False
 
@@ -215,6 +218,25 @@ async def test_undercut_window_uses_laps_up_to_current_lap():
     assert full["data"] == truncated["data"]
     assert full["meta"]["gap_to_target_s"] == truncated["meta"]["gap_to_target_s"] == 20.0
     assert full["meta"]["gap_source"] == "cumulative_lap_time"
+
+
+async def test_undercut_window_pace_ignores_one_slow_lap():
+    # One 120 s in-lap among the last five: the median stays 90 s (the mean was 96 s).
+    attacker = _numbered_laps([90.0] * 5 + [120.0])
+    target = _numbered_laps([90.0] * 6)
+    result = await _undercut(attacker, target, current_lap=6)
+    assert result["meta"]["attacker_pace_s"] == 90.0
+    assert result["meta"]["target_pace_s"] == 90.0
+    assert result["meta"]["fresh_tyre_delta_s"] == 1.5
+    assert result["meta"]["fresh_tyre_delta_source"] == "default"
+
+
+async def test_undercut_window_returns_not_found_without_timed_laps():
+    attacker = _numbered_laps([90.0] * 6)
+    target = {"laps": [{"lap_number": n} for n in range(1, 7)]}
+    result = await _undercut(attacker, target, current_lap=6)
+    assert result["error"]["code"] == "NOT_FOUND"
+    assert "16" in result["error"]["message"]
 
 
 async def test_undercut_window_reports_assumed_gap_when_unavailable():
@@ -385,6 +407,24 @@ async def test_f1_weather_strategy_impact_rain_recommends_inter():
     assert result["data"]["compound_recommendation"] == "INTER"
 
 
+async def test_f1_weather_strategy_impact_single_wet_sample_is_not_rain():
+    from sportiq.f1 import intel_tools
+
+    samples = [{"rainfall": 0, "track_temperature": 38.0} for _ in range(30)]
+    samples[2]["rainfall"] = 0.4  # a formation-lap shower, long dry since
+    with patch("sportiq.f1.intel_tools.f1_weather_chain") as mock:
+        mock.fetch = AsyncMock(return_value=_fr({"weather": samples}))
+        result = await intel_tools.f1_weather_strategy_impact(session_key=9877)
+    data = result["data"]
+    assert data["has_rain"] is False
+    assert data["rain_seen_in_session"] is True
+    assert data["rain_share_recent"] == 0.0
+    assert data["compound_recommendation"] != "INTER"
+    assert data["recommendation"].startswith(
+        "Rain earlier in the session; the latest samples are dry."
+    )
+
+
 async def test_weather_strategy_none_rainfall_does_not_raise():
     from sportiq.f1 import intel_tools
 
@@ -496,6 +536,69 @@ def test_regulation_total_laps_uses_monaco_distance():
     monaco = profile_for_circuit_key(22)  # committed "Monte Carlo" profile
     # ceil(260 / 3.337) = 78 (the real Monaco race distance).
     assert intel_tools._regulation_total_laps(monaco) == 78
+
+
+def _timed_pit_inputs(weather: list[dict]) -> tuple[dict, dict, dict]:
+    # 30 laps, one every 90 s from 14:00:00 UTC (OpenF1 laps carry date_start).
+    from datetime import UTC, datetime, timedelta
+
+    t0 = datetime(2026, 11, 1, 14, 0, tzinfo=UTC)
+    laps = {
+        "laps": [
+            {
+                "lap_number": n,
+                "lap_duration": 90.0,
+                "compound": "MEDIUM",
+                "tyre_life": n - 1,
+                "date_start": (t0 + timedelta(seconds=90 * (n - 1))).isoformat(),
+            }
+            for n in range(1, 31)
+        ]
+    }
+    stints = {
+        "stints": [{"compound": "MEDIUM", "lap_start": 1, "lap_end": 30, "tyre_age_at_start": 0}]
+    }
+    return laps, stints, {"weather": weather}
+
+
+async def _run_pit(laps_p: dict, stints_p: dict, weather_p: dict, current_lap: int) -> dict:
+    from sportiq.f1 import intel_tools
+
+    with (
+        patch("sportiq.f1.intel_tools.f1_laps_chain") as mock_laps,
+        patch("sportiq.f1.intel_tools.f1_stints_chain") as mock_stints,
+        patch("sportiq.f1.intel_tools.f1_weather_chain") as mock_weather,
+        patch("sportiq.f1.intel_tools._resolve_circuit_profile", AsyncMock(return_value=None)),
+    ):
+        mock_laps.fetch = AsyncMock(return_value=_fr(laps_p))
+        mock_stints.fetch = AsyncMock(return_value=_fr(stints_p))
+        mock_weather.fetch = AsyncMock(return_value=_fr(weather_p))
+        return await intel_tools.f1_predict_pit_strategy(
+            session_key=9877, driver_number=1, current_lap=current_lap, total_laps=30
+        )
+
+
+async def test_f1_predict_pit_strategy_ignores_rain_after_decision_lap():
+    from datetime import UTC, datetime, timedelta
+
+    t0 = datetime(2026, 11, 1, 14, 0, tzinfo=UTC)
+    # One sample a minute: dry for the first 35 minutes (past lap 20), then wet.
+    weather = [
+        {"date": (t0 + timedelta(minutes=m)).isoformat(), "rainfall": 0 if m < 35 else 1}
+        for m in range(46)
+    ]
+    laps_p, stints_p, weather_p = _timed_pit_inputs(weather)
+    result = await _run_pit(laps_p, stints_p, weather_p, current_lap=5)
+    assert "INTER" not in result["data"]["compound_sequence"]
+    assert result["meta"]["weather_window"] == "decision_lap"
+    assert result["meta"]["fit_scope"] == "full_session"
+
+
+async def test_f1_predict_pit_strategy_weather_without_dates_uses_session_end():
+    laps_p, stints_p, weather_p = _timed_pit_inputs([{"rainfall": 0}] * 5)
+    result = await _run_pit(laps_p, stints_p, weather_p, current_lap=5)
+    assert result["meta"]["weather_window"] == "session_end"
+    assert result["meta"]["fit_scope"] == "full_session"
 
 
 async def test_f1_predict_pit_strategy_all_sources_failed():
@@ -686,3 +789,27 @@ async def test_f1_simulate_championship_invalid_year():
 
     result = await intel_tools.f1_simulate_championship(year=1999)
     assert result["error"]["code"] == "INVALID_INPUT"
+
+
+async def test_f1_simulate_championship_defaults_to_current_utc_year(monkeypatch):
+    """No year given → the current UTC calendar year at call time, not a frozen 2026."""
+    from datetime import UTC, datetime
+
+    from sportiq.f1 import intel_tools
+
+    class _Frozen2027(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 3, 1, tzinfo=tz or UTC)
+
+    monkeypatch.setattr(intel_tools, "datetime", _Frozen2027, raising=False)
+    with (
+        patch("sportiq.f1.intel_tools.f1_standings_chain") as mock_st,
+        patch("sportiq.f1.intel_tools.f1_schedule_chain") as mock_sc,
+    ):
+        mock_st.fetch = AsyncMock(return_value=_fr(_standings_payload(), source="jolpica"))
+        mock_sc.fetch = AsyncMock(return_value=_fr(_schedule_payload(), source="jolpica"))
+        result = await intel_tools.f1_simulate_championship(iterations=1000, seed=5)
+    mock_st.fetch.assert_awaited_once_with(year=2027)
+    mock_sc.fetch.assert_awaited_once_with(year=2027)
+    assert result["meta"]["year"] == 2027

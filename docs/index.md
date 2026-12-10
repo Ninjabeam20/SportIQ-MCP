@@ -175,6 +175,7 @@ The entry point Claude reads first. Every wiki page gets one line here, grouped 
 - [[2026-10-22-full-audit]] — The 2026-10-22 five-agent platform audit and the 2026-10-10 sports-model audit: findings, and where each was fixed.
 - [[stateless-lifespan-teardown]] — Stateless HTTP ran the FastMCP lifespan per request, closing the shared cache/client under in-flight calls (the 11 production AttributeErrors); cleanup moved to app shutdown + `/healthz`.
 - [[diskcache-expire-purge]] — `_disk.expire(key, ttl)` is diskcache's purge, so each first counter increment deleted every TTL'd cache entry; fixed with `touch(key, expire=…)`.
+- [[capacity-one-worker]] — Local in-process load baseline for the single-worker HTTP server (`524 req/s` cheap tools, `5.5 req/s` queued Monte Carlo tools, hard admission caps at 60/client/min and 300/global/min) and the exact triggers before scaling beyond one container.
 
 ## Decisions (ADRs)
 

@@ -166,6 +166,28 @@ async def test_dream11_unknown_team_returns_not_found_with_valid_codes():
     assert "MI" in r["error"]["suggestion"]
 
 
+async def test_captain_same_team_twice_returns_invalid_input():
+    from sportiq.cricket import intel_tools
+
+    with patch("sportiq.cricket.intel_tools.squad_chain") as mock_squad:
+        mock_squad.fetch = AsyncMock()
+        r = await intel_tools.cricket_captain_recommendation(
+            team_a="CSK", team_b="CSK", venue="wankhede"
+        )
+        mock_squad.fetch.assert_not_awaited()
+    assert r["error"]["code"] == "INVALID_INPUT"
+
+
+async def test_dream11_code_and_name_of_same_team_returns_invalid_input():
+    from sportiq.cricket import intel_tools
+
+    r = await intel_tools.cricket_build_dream11_team(
+        team_a="MI", team_b="Mumbai Indians", venue="wankhede"
+    )
+    assert r["error"]["code"] == "INVALID_INPUT"
+    assert "different" in r["error"]["message"]
+
+
 async def test_dream11_accepts_full_team_names():
     from sportiq.cricket import intel_tools
 
@@ -323,6 +345,37 @@ async def test_player_form_index_returns_score_and_trend():
     assert r["meta"]["source"] == "cricapi"
     assert "data_age_seconds" in r["meta"]
     assert "fallback_used" in r["meta"]
+
+
+async def test_player_form_index_scores_a_bowler():
+    from sportiq.cricket import intel_tools
+
+    bowler_payload = {
+        "data": {
+            "stats": [
+                {"fn": "bowling", "matchtype": "t20i", "stat": "Average", "value": "17.7"},
+                {"fn": "bowling", "matchtype": "t20i", "stat": "Econ", "value": "6.3"},
+            ]
+        }
+    }
+    with patch("sportiq.cricket.intel_tools.player_stats_chain") as mock_chain:
+        mock_chain.fetch = AsyncMock(return_value=_fr(bowler_payload, source="cricapi"))
+        r = await intel_tools.cricket_player_form_index(player_id="p9")
+
+    assert r["data"]["career_economy"] == 6.3
+    assert r["data"]["career_bowling_avg"] == 17.7
+    assert r["data"]["form_score"] > 50.0
+
+
+async def test_player_form_index_neutral_50_when_no_numbers():
+    from sportiq.cricket import intel_tools
+
+    with patch("sportiq.cricket.intel_tools.player_stats_chain") as mock_chain:
+        mock_chain.fetch = AsyncMock(return_value=_fr({"data": {"stats": []}}, source="cricapi"))
+        r = await intel_tools.cricket_player_form_index(player_id="p9")
+
+    assert r["data"]["form_score"] == 50.0
+    assert r["data"]["samples"] == 0
 
 
 async def test_player_form_index_empty_id_returns_invalid_input():

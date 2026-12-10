@@ -166,3 +166,12 @@ async def test_chain_serves_stale_when_all_fail():
     assert result.is_stale is True
     assert result.source.startswith("cache:stale:")
     assert result.value["matches"][0]["id"] == "stale"
+
+
+def test_squad_chain_cache_key_carries_package_version():
+    """Roles are normalised before the cache write, so a release must not serve
+    squads cached (with old roles) by the previous version."""
+    from sportiq import __version__
+    from sportiq.cricket.chains import squad_chain
+
+    assert f":{__version__}:" in squad_chain.cache_key_fn(team="MI")

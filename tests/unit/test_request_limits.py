@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 
 from sse_starlette import EventSourceResponse
 from starlette.requests import Request
 
-from sportiq.core.request_limits import RequestLimitMiddleware, _client_identity
+from sportiq.core.request_limits import RequestLimitMiddleware, _client_identity, _rate_key
 
 
 class _RecordingApp:
@@ -312,3 +313,50 @@ async def test_request_limit_passes_get_and_non_mcp_requests_unchanged():
     assert _status(await _request(middleware, method="GET", chunks=(b"get",))) == 200
     assert _status(await _request(middleware, path="/health", chunks=(b"health",))) == 200
     assert app.bodies == [b"get", b"health"]
+
+
+async def test_request_limit_groups_ipv6_addresses_in_one_64():
+    app = _RecordingApp()
+    middleware = _middleware(app, client=2, global_limit=10)
+
+    assert _status(await _request(middleware, client=("2001:db8:1:1::1", 1234))) == 200
+    assert _status(await _request(middleware, client=("2001:db8:1:1::2", 1234))) == 200
+    rejected = await _request(middleware, client=("2001:db8:1:1::3", 1234))
+    assert _status(rejected) == 429
+    assert _status(await _request(middleware, client=("2001:db8:1:2::1", 1234))) == 200
+    assert app.calls == 3
+
+
+async def test_request_limit_keeps_ipv4_addresses_separate():
+    app = _RecordingApp()
+    middleware = _middleware(app, client=1, global_limit=10)
+
+    assert _status(await _request(middleware, client=("192.0.2.10", 1234))) == 200
+    assert _status(await _request(middleware, client=("192.0.2.11", 1234))) == 200
+    assert _status(await _request(middleware, client=("192.0.2.10", 1234))) == 429
+    assert app.calls == 2
+
+
+def test_rate_key_handles_ipv4_mapped_ipv6_and_unknown():
+    assert _rate_key("::ffff:192.0.2.10") == "192.0.2.10"
+    assert _rate_key("unknown") == "unknown"
+
+
+async def test_request_limit_binds_client_key_context_for_downstream_app():
+    from sportiq.core.ratelimit import get_current_client_key
+
+    seen: list[str | None] = []
+
+    class _CaptureApp:
+        async def __call__(self, scope, receive, send) -> None:
+            seen.append(get_current_client_key())
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"ok"})
+
+    middleware = _middleware(_CaptureApp(), client=5, global_limit=10)
+    sent = await _request(middleware, client=("2001:db8:1:1::9", 1234))
+
+    assert _status(sent) == 200
+    expected = hashlib.blake2s(_rate_key("2001:db8:1:1::9").encode(), digest_size=8).hexdigest()
+    assert seen == [expected]
+    assert get_current_client_key() is None

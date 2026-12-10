@@ -90,3 +90,22 @@ def test_player_without_id_uses_name_key():
     result = summarise_h2h("A", "B", squad_a, squad_b, stats)
     # Team A has stats (form > 50), team B player has no stats (neutral 50)
     assert result["team_a_edge_count"] >= result["team_b_edge_count"]
+
+
+def test_bowler_with_good_stats_beats_player_without_stats():
+    """A bowler whose stats were fetched must not lose to a player with no data (F-30)."""
+    a = [{"name": "Bowler", "player_id": "1"}]
+    b = [{"name": "Unknown", "player_id": "2"}]
+    stats = {
+        "1": {
+            "data": {
+                "stats": [
+                    {"fn": "bowling", "matchtype": "t20i", "stat": "Average", "value": "17.7"},
+                    {"fn": "bowling", "matchtype": "t20i", "stat": "Econ", "value": "6.3"},
+                ]
+            }
+        }
+    }
+    result = summarise_h2h("A", "B", a, b, stats)
+    assert result["team_a_edge_count"] == 1
+    assert result["team_b_edge_count"] == 0

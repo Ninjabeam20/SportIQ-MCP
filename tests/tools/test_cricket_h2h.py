@@ -29,6 +29,26 @@ async def test_same_team_case_insensitive():
     assert result["error"]["code"] == "INVALID_INPUT"
 
 
+async def test_same_team_code_and_name_invalid():
+    with patch("sportiq.cricket.intel_tools.squad_chain") as mock:
+        mock.fetch = AsyncMock()
+        result = await cricket_head_to_head("MI", "Mumbai Indians")
+        mock.fetch.assert_not_awaited()
+    assert result["error"]["code"] == "INVALID_INPUT"
+
+
+async def test_teams_outside_the_ipl_seed_still_compare():
+    mock_squad = _mock_squad_result([{"name": "P1", "player_id": "1"}])
+    with (
+        patch("sportiq.cricket.intel_tools.squad_chain") as ms,
+        patch("sportiq.cricket.intel_tools.player_stats_chain") as mps,
+    ):
+        ms.fetch = AsyncMock(return_value=mock_squad)
+        mps.fetch = AsyncMock(side_effect=AllSourcesFailedError("no stats"))
+        result = await cricket_head_to_head("India", "Australia")
+    assert "data" in result
+
+
 async def test_empty_team_a_invalid():
     result = await cricket_head_to_head("", "CSK")
     assert result["error"]["code"] == "INVALID_INPUT"

@@ -4,26 +4,26 @@ const ITEMS = [
   {
     sport: "⚽ Football",
     accent: "border-t-sport-football",
-    title: "World Cup 2026 what-if",
-    body: "football_what_if replays the tournament from any stage and can flip one real knockout result: what if France had beaten Spain? Completed-tournament mode answers from the real results (Spain won the final 1–0 after extra time).",
+    title: "Explicit key guard",
+    body: "football-data.org now enforces FOOTBALLDATA_KEY explicitly via MissingCredentialsError instead of running silently without credentials, keeping fallback chains predictable alongside the frozen World Cup 2026 Elo seed.",
   },
   {
     sport: "🏎️ F1",
     accent: "border-t-sport-f1",
-    title: "Title-race simulator",
-    body: "f1_simulate_championship runs a Monte Carlo over the remaining rounds with exact elimination maths. The pit-strategy model now compares the whole remaining race and only recommends legal tyre sequences.",
+    title: "Pit, undercut & weather fixes",
+    body: "Fixed pit-strategy tyre-life windowing, decision-time weather sampling, target-pits-later undercut pace inputs, rain judgement on recent laps, and qualifying errors when no laps exist.",
   },
   {
     sport: "🏏 Cricket",
     accent: "border-t-sport-cricket",
-    title: "Official Dream11 T20 scoring",
-    body: "Fantasy points follow the official T20 table. IPL squads are generated from Cricsheet, team names and venue strings resolve automatically, and the batter-vs-bowler matchup is now consistent in both directions.",
+    title: "Roles, bowlers & team guard",
+    body: "Normalized WK-Batsman and all-rounder role aliases for Dream11 selection, calibrated bowler form-index scoring, and added a same-team validation guard on head-to-head match predictions.",
   },
   {
     sport: "⚙️ Platform",
     accent: "border-t-action-blue",
-    title: "Faster, steadier, 46 tools",
-    body: "7 MCP resources (draw, team codes, circuits, venues, scoring profile). A cache fix, 30-second tool deadlines, simulations off the event loop, a /healthz route and a smaller server image.",
+    title: "Key hints & runtime hardening",
+    body: "Error envelopes now surface missing env var names automatically, rate limits bucket by IPv6 /64 with per-client daily quota shares, Python requires >=3.11.5, and dependencies are updated.",
   },
 ];
 
@@ -33,10 +33,10 @@ export default function WhatsNew() {
       <div className="max-w-7xl mx-auto px-4">
         <div className="text-center mb-12">
           <h2 className="font-oswald text-3xl sm:text-4xl uppercase tracking-tight mb-4">
-            New in <span className="text-action-blue">v0.4.0</span>
+            New in <span className="text-action-blue">v0.4.1</span>
           </h2>
           <p className="text-white/70 max-w-xl mx-auto">
-            Two new tools, real 2026 results, and accuracy fixes across all three sports. Hosted users get it automatically.
+            Model accuracy fixes across football, F1, and cricket, clearer missing-key suggestions, and production hardening. Hosted users get it automatically.
           </p>
         </div>
 

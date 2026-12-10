@@ -31,7 +31,7 @@ args = [
     "x-api-key: <RAPIDAPI_KEY>",
 ]
 
-[mcp_servers.sportiq]
+[mcp_servers.sportiq-local]
 command = "uv"
 args = [
     "run",

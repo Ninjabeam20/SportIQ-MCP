@@ -30,6 +30,19 @@ _RAIN_WINDOW = 10
 _RAIN_SHARE = 0.5
 
 
+def recent_rain_share(weather: list[dict]) -> float:
+    """Share of the last ``_RAIN_WINDOW`` weather samples with rainfall above 0."""
+    recent = weather[-_RAIN_WINDOW:]
+    if not recent:
+        return 0.0
+    return sum(_rainfall_mm(w) > 0 for w in recent) / len(recent)
+
+
+def raining_now(weather: list[dict]) -> bool:
+    """True when the recent rain share reaches ``_RAIN_SHARE`` (one rule for every tool)."""
+    return recent_rain_share(weather) >= _RAIN_SHARE
+
+
 def _stint_total(base: float, slope: float, first_age: int, laps: int) -> float:
     """Sum of (base + slope * a) for tyre ages a = first_age .. first_age+laps-1."""
     if laps <= 0:
@@ -80,6 +93,16 @@ def predict(
             net_saving_s (float): stay-out total - best one-stop total (negative
                 when a stop is only taken to satisfy the two-dry-compound rule)
             current_tyre_age (int): laps on the current set at ``current_lap``
+            stop_reason (str | None): why a stop is recommended, checked in this
+                order: "rain"; "tyre_life" (staying out runs past the current
+                set's safe_window_laps); "compound_rule" (only because two dry
+                compounds are required); "time_gain"; None when no stop.
+            further_stop_likely (bool): True when the one recommended stop still
+                leaves a stint past its safe_window_laps (a second stop is
+                likely; this model plans only one).
+
+    The stop search prefers the stop lap that keeps both stints inside their
+    compounds' ``safe_window_laps`` (least overrun first, then least time).
     """
     # Determine current compound and tyre age from the stint running now.
     current_compound = "MEDIUM"
@@ -102,6 +125,8 @@ def predict(
             "confidence": 0.0,
             "net_saving_s": 0.0,
             "current_tyre_age": current_tyre_age,
+            "stop_reason": None,
+            "further_stop_likely": False,
         }
 
     # Fit degradation per compound from available laps
@@ -112,10 +137,7 @@ def predict(
         if model["sample_count"] >= 2:
             deg_models[c] = model
 
-    recent = weather[-_RAIN_WINDOW:]
-    has_rain = bool(recent) and (
-        sum(_rainfall_mm(w) > 0 for w in recent) / len(recent) >= _RAIN_SHARE
-    )
+    has_rain = raining_now(weather)
 
     try:
         compound_enum = TyreCompound(current_compound)
@@ -134,6 +156,8 @@ def predict(
             "confidence": round(max(0.5, confidence), 3),
             "net_saving_s": 0.0,
             "current_tyre_age": current_tyre_age,
+            "stop_reason": "rain",
+            "further_stop_likely": False,
         }
 
     # Absolute lap-time anchor: a fitted intercept minus its spec delta, so an
@@ -157,7 +181,12 @@ def predict(
             return fit["intercept"], fit["slope"]
         return anchor + spec.base_lap_delta_s, spec.degradation_rate_s_per_lap
 
+    def _window(compound: str) -> int:
+        return TYRE_SPECS[TyreCompound(compound)].safe_window_laps
+
     base_c, slope_c = _params(compound_enum.value)
+    window_c = _window(current_compound)
+    stay_feasible = current_tyre_age + remaining <= window_c
     stay_total = _stint_total(base_c, slope_c, current_tyre_age + 1, remaining)
 
     # Legal next compounds. A dry race must use >= 2 dry compounds: when the
@@ -176,29 +205,42 @@ def predict(
     candidates = [c for c in _DRY_COMPOUNDS if not (needs_second_dry and c == current_compound)]
 
     # Best single stop: stay j more laps on the old set (j = 0 is "pit at the
-    # next lap"), then R - j laps on a fresh set of compound n.
-    best: tuple[float, int, str] | None = None
+    # next lap"), then R - j laps on a fresh set of compound n. Laps beyond a
+    # set's safe_window_laps are "overrun"; the least overrun wins, then time.
+    # Without this, flat lap times put a forced stop on the last lap (F-18).
+    best: tuple[int, float, int, str] | None = None
     for n in candidates:
         base_n, slope_n = _params(n)
+        window_n = _window(n)
         for j in range(remaining):
+            overrun = max(0, current_tyre_age + j - window_c) + max(0, (remaining - j) - window_n)
             total = (
                 pit_loss_s
                 + _stint_total(base_c, slope_c, current_tyre_age + 1, j)
                 + _stint_total(base_n, slope_n, 0, remaining - j)
             )
-            if best is None or total < best[0]:
-                best = (total, j, n)
+            if best is None or (overrun, total) < (best[0], best[1]):
+                best = (overrun, total, j, n)
 
     assert best is not None  # remaining > 0 and candidates is never empty
-    best_total, best_j, best_n = best
+    best_overrun, best_total, best_j, best_n = best
     net_saving = stay_total - best_total
 
-    if net_saving > 0 or needs_second_dry:
+    if needs_second_dry or not stay_feasible or net_saving > 0:
         stop_laps = [current_lap + best_j + 1]
         compound_sequence = [current_compound, best_n]
+        if not stay_feasible:
+            stop_reason = "tyre_life"
+        elif needs_second_dry:
+            stop_reason = "compound_rule"
+        else:
+            stop_reason = "time_gain"
+        further_stop_likely = best_overrun > 0
     else:
         stop_laps = []
         compound_sequence = [current_compound]
+        stop_reason = None
+        further_stop_likely = False
 
     return {
         "stop_laps": stop_laps,
@@ -207,4 +249,6 @@ def predict(
         "confidence": round(confidence, 3),
         "net_saving_s": round(net_saving, 2),
         "current_tyre_age": current_tyre_age,
+        "stop_reason": stop_reason,
+        "further_stop_likely": further_stop_likely,
     }
