@@ -24,8 +24,8 @@ export default function HowItWorks() {
           <div className="text-center">
             <div className="w-12 h-12 rounded-full bg-action-blue/20 flex items-center justify-center font-oswald text-2xl mx-auto mb-6 text-action-blue border border-action-blue/30">2</div>
             <h3 className="font-oswald text-xl uppercase tracking-tight mb-3">Start asking</h3>
-            <p className="text-sm text-white/60">All 46 tools are free and live immediately.</p>
-            <p className="text-sm text-white/60 mt-2">The hosted server needs no key; some live feeds need provider keys when self-hosting.</p>
+            <p className="text-sm text-white/60">All 46 tools are free — keyless tools work immediately.</p>
+            <p className="text-sm text-white/60 mt-2">Provider-backed live feeds and odds need your own API key locally (tools name the missing key in their error hint).</p>
           </div>
         </div>
 

@@ -101,7 +101,7 @@ export default function RootLayout({
                   name: "Is it free?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Yes — all 46 tools are free, including the full intelligence layer: World Cup replays and what-ifs, the F1 title-race simulator, pit-strategy models, Dream11 optimizers, and model-vs-market edges. The hosted server needs no key; some live feeds need provider keys when self-hosting.",
+                    text: "Yes — all 46 tools are free, including the full intelligence layer: World Cup replays and what-ifs, the F1 championship simulator, pit-strategy models, Dream11 optimizers, and model-vs-market edges. Keyless tools work out of the box on the hosted server; provider-backed feeds and odds need your own API key when running locally and report which key is missing.",
                   },
                 },
                 {

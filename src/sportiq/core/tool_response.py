@@ -1,3 +1,4 @@
+import re
 from typing import Any, TypedDict
 
 from sportiq.core.errors import ErrorCode
@@ -111,6 +112,40 @@ def paginate(data: dict, list_key: str, limit: int, offset: int) -> dict:
     return data
 
 
+_MISSING_CREDS_PREFIX = "MissingCredentialsError"
+_ENV_VAR_RE = re.compile(r"\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b")
+
+
+def _all_missing_credentials_suggestion(sources_tried: list[dict]) -> str | None:
+    """Return an actionable key hint when every attempt failed for missing credentials."""
+    keys: list[str] = []
+    for attempt in sources_tried:
+        if not isinstance(attempt, dict):
+            return None
+        if attempt.get("status") not in (None, "error"):
+            return None
+        err = attempt.get("error")
+        if not isinstance(err, str) or (
+            err != _MISSING_CREDS_PREFIX and not err.startswith(f"{_MISSING_CREDS_PREFIX}:")
+        ):
+            return None
+        detail = err[len(_MISSING_CREDS_PREFIX) :].lstrip(": ")
+        for key in _ENV_VAR_RE.findall(detail):
+            if key not in keys:
+                keys.append(key)
+    if keys:
+        return (
+            f"Missing credentials: {', '.join(keys)}. "
+            "Run SportIQ locally via `uvx sportiq-mcp` with your own key(s) "
+            "(see https://sport-iq-sports-analysis.vercel.app/setup)."
+        )
+    return (
+        "All configured sources require API credentials. "
+        "Run SportIQ locally via `uvx sportiq-mcp` with your own key(s) "
+        "(see https://sport-iq-sports-analysis.vercel.app/setup)."
+    )
+
+
 def error_envelope(
     code: ErrorCode,
     message: str,
@@ -124,6 +159,8 @@ def error_envelope(
         envelope["error"]["sources_tried"] = sources_tried
     if retry_after_seconds is not None:
         envelope["error"]["retry_after_seconds"] = retry_after_seconds
+    if not suggestion and code == "ALL_SOURCES_FAILED" and sources_tried:
+        suggestion = _all_missing_credentials_suggestion(sources_tried)
     if suggestion:
         envelope["error"]["suggestion"] = suggestion
     return envelope
