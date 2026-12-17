@@ -1,7 +1,7 @@
 # Remote (HTTP) deployment of SportIQ MCP for home-server Compose
 # (Dell, network `apps`, no published host ports). Cloud Run is gone.
 # Local install stays uvx/stdio; this image runs the same server over streamable-HTTP.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 # coinor-cbc: the Dream11 ILP solver (PuLP COIN_CMD) needs a `cbc` binary on PATH.
 RUN apt-get update \
